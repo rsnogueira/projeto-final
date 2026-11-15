@@ -140,6 +140,28 @@ class ServicoPecas:
         alertas += alertas_sem_pecas(produtos, [codigo_aplicacao], grupo, texto)
         return montar_resposta(consulta, produtos, len(produtos), alertas, self.fonte)
 
+    def da_aplicacoes(self, codigos_aplicacao: list[int], grupo: int | None = None, texto: str | None = None) -> Resposta | None:
+        """Peças vinculadas a qualquer uma das aplicações. `None` quando nenhum dos códigos existe."""
+        unicos = sorted(set(codigos_aplicacao))
+        existentes = [c for c in unicos if self.repo.obter_aplicacao(c) is not None]
+        if not existentes:
+            return None
+        consulta = {
+            "codigos_aplicacao": ParametroEcoado(
+                original=",".join(str(c) for c in codigos_aplicacao), normalizado=",".join(str(c) for c in unicos)
+            ),
+            "grupo": ecoar_inteiro(grupo),
+            "texto": ecoar_texto(texto),
+        }
+        linhas = self.repo.listar_pecas_das_aplicacoes(existentes, grupo)
+        produtos = self._produtos_das_linhas(linhas, texto)
+        alertas = self._alertas_dos_produtos(produtos, linhas) + alertas_duplicidade(produtos)
+        alertas += alertas_sem_pecas(produtos, existentes, grupo, texto)
+        inexistentes = [c for c in unicos if c not in existentes]
+        if inexistentes:
+            alertas.append(criar_alerta(CodigoAlerta.APLICACAO_NAO_ENCONTRADA, codigos_aplicacao_inexistentes=inexistentes))
+        return montar_resposta(consulta, produtos, len(produtos), alertas, self.fonte)
+
     def por_veiculo(
         self,
         modelo: str,

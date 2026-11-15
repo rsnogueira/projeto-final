@@ -45,3 +45,49 @@ def test_texto_malicioso_nos_filtros_de_pecas_e_literal(cliente, parametro, valo
     assert cliente.get("/v1/saude").json()["contagens"] == {
         "APLICACAO": 27, "FABRICANTE": 3, "GRUPOPRODUTO": 4, "PRODUTO": 13, "PRODUTO_APLICACAO": 26, "TIPOAPLICACAO": 9,
     }
+
+
+def test_pecas_de_varias_aplicacoes(cliente):
+    corpo = cliente.post("/v1/veiculos/pecas", json={"codigos_aplicacao": [35368, 15365]}).json()
+    unitario = {
+        c: {p["codigo_produto"] for p in cliente.get(f"/v1/veiculos/{c}/pecas").json()["dados"]} for c in (35368, 15365)
+    }
+    assert {p["codigo_produto"] for p in corpo["dados"]} == unitario[35368] | unitario[15365]
+    assert corpo["total"] == len(corpo["dados"])
+
+
+def test_pecas_de_varias_aplicacoes_com_filtro_e_codigo_inexistente(cliente):
+    resposta = cliente.post("/v1/veiculos/pecas", json={"codigos_aplicacao": [35368, 999999], "grupo": 39})
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+    assert [p["codigo_produto"] for p in corpo["dados"]] == [6810, 11838, 6811, 11839, 6809, 11837]
+    assert "APLICACAO_NAO_ENCONTRADA" in corpo["revisao_humana"]["motivos"]
+
+
+def test_pecas_de_varias_aplicacoes_todas_inexistentes_retorna_404(cliente):
+    assert cliente.post("/v1/veiculos/pecas", json={"codigos_aplicacao": [999999, 888888]}).status_code == 404
+
+
+def test_pecas_de_aplicacao_sem_pecas_retorna_200_e_lista_vazia(cliente):
+    corpo = cliente.post("/v1/veiculos/pecas", json={"codigos_aplicacao": [35368], "texto": "xyzinexistente"}).json()
+    assert corpo["dados"] == [] and corpo["revisao_humana"]["necessaria"] is True
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {},
+        {"codigos_aplicacao": []},
+        {"codigos_aplicacao": list(range(1, 202))},
+        {"codigos_aplicacao": [0]},
+        {"codigos_aplicacao": ["abc"]},
+        {"codigos_aplicacao": [2**63]},
+        {"codigos_aplicacao": [35368], "grupo": 0},
+    ],
+)
+def test_pecas_de_varias_aplicacoes_corpo_invalido_retorna_422(cliente, corpo):
+    assert cliente.post("/v1/veiculos/pecas", json=corpo).status_code == 422
+
+
+def test_get_em_veiculos_pecas_continua_tratado_como_codigo(cliente):
+    assert cliente.get("/v1/veiculos/pecas").status_code == 422

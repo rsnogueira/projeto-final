@@ -26,6 +26,7 @@ O caminho do banco tem esta prioridade: `--banco`, depois a variável `ORCAMENTO
 | **`GET /veiculos/combustiveis`** | `modelo`\*, `ano`\*, `fabricante` | `dados` é um array de combustíveis distintos, em maiúsculas (ex.: `["FLEX"]`); conflitos e evidências ficam nos alertas. |
 | `GET /veiculos/{codigo_aplicacao}` | — | Detalhe de uma aplicação. |
 | `GET /veiculos/{codigo_aplicacao}/pecas` | `grupo`, `texto` | Peças da aplicação (equivale a `qry_produto_por_veiculo.sql`, filtrada). |
+| **`POST /veiculos/pecas`** | corpo: `codigos_aplicacao`\* (1 a 200), `grupo`, `texto` | Peças vinculadas a **qualquer** uma das aplicações, sem repetir produto. Códigos inexistentes: alerta `APLICACAO_NAO_ENCONTRADA` (revisão); 404 só se nenhum existir; sem peças: 200 com lista vazia. |
 | `GET /pecas` | `modelo`\*, `ano`\*, `chave_motor`, `fabricante`, `combustivel`, `grupo`, `texto`, `pagina`, `limite` | Peças compatíveis com o veículo ou com o motor. |
 | `GET /pecas/{codigo_produto}` | — | Detalhe do produto: aplicações, vínculos órfãos e campos não interpretados. |
 

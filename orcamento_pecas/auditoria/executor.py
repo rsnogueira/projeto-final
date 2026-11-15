@@ -45,6 +45,8 @@ def _executar(consulta: Consulta, veiculos: ServicoVeiculos, pecas: ServicoPecas
         return veiculos.combustiveis(p["modelo"], p["ano"]), dict(p)
     if consulta.tipo == "pecas_da_aplicacao":
         return pecas.da_aplicacao(p["codigo_aplicacao"]), {}
+    if consulta.tipo == "pecas_das_aplicacoes":
+        return pecas.da_aplicacoes([int(c) for c in str(p["codigos_aplicacao"]).split(",")]), {}
     return pecas.obter(p["codigo_produto"]), {}
 
 

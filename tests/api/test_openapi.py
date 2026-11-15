@@ -5,6 +5,7 @@ ROTAS = {
     "/v1/veiculos",
     "/v1/veiculos/motorizacoes",
     "/v1/veiculos/combustiveis",
+    "/v1/veiculos/pecas",
     "/v1/veiculos/{codigo_aplicacao}",
     "/v1/veiculos/{codigo_aplicacao}/pecas",
     "/v1/pecas",
@@ -22,7 +23,7 @@ def operacoes(esquema):
 def test_openapi_lista_exatamente_as_rotas_previstas(cliente):
     esquema = cliente.get("/openapi.json").json()
     assert set(esquema["paths"]) == ROTAS
-    assert all(metodo == "get" for _, metodo, _ in operacoes(esquema))
+    assert {(rota, metodo) for rota, metodo, _ in operacoes(esquema) if metodo != "get"} == {("/v1/veiculos/pecas", "post")}
 
 
 def test_openapi_descreve_todos_endpoints_com_tags_em_portugues(cliente):
@@ -46,6 +47,15 @@ def test_rotas_de_detalhe_documentam_404(cliente):
     esquema = cliente.get("/openapi.json").json()
     for rota in ("/v1/veiculos/{codigo_aplicacao}", "/v1/veiculos/{codigo_aplicacao}/pecas", "/v1/pecas/{codigo_produto}"):
         assert "404" in esquema["paths"][rota]["get"]["responses"], rota
+
+
+def test_post_pecas_por_lista_documenta_corpo_e_404(cliente):
+    esquema = cliente.get("/openapi.json").json()
+    operacao = esquema["paths"]["/v1/veiculos/pecas"]["post"]
+    assert "404" in operacao["responses"]
+    pedido = esquema["components"]["schemas"]["PedidoPecasAplicacoes"]
+    assert pedido.get("examples") and pedido["required"] == ["codigos_aplicacao"]
+    assert all(p.get("description") for p in pedido["properties"].values())
 
 
 def test_swagger_disponivel(cliente):

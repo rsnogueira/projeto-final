@@ -18,6 +18,7 @@ CATALOGO: dict[CodigoAlerta, tuple[Severidade, str]] = {
     CodigoAlerta.PRECO_AUSENTE: ("revisao", "Preço ausente na base para a peça."),
     CodigoAlerta.PRECO_SUSPEITO: ("revisao", "Preço zerado ou negativo na base; não pode ser usado em orçamento sem revisão."),
     CodigoAlerta.PECAS_NAO_ENCONTRADAS: ("revisao", "O veículo foi encontrado, mas nenhuma peça vinculada atende aos filtros."),
+    CodigoAlerta.APLICACAO_NAO_ENCONTRADA: ("revisao", "Um ou mais códigos de aplicação informados não existem na base; só os existentes foram consultados."),
     CodigoAlerta.POSSIVEL_PRODUTO_DUPLICADO: ("revisao", "Produtos com a mesma descrição e o mesmo número-base (possível duplicidade; nada foi mesclado)."),
     CodigoAlerta.VINCULO_ORFAO: ("revisao", "Vínculo peça × aplicação aponta para uma aplicação inexistente."),
     CodigoAlerta.REFERENCIA_INEXISTENTE: ("revisao", "Referência para um registro inexistente em outra tabela."),

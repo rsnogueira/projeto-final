@@ -84,3 +84,10 @@ def test_rotas_das_novas_consultas():
     )
     assert Consulta(tipo="aplicacao", parametros={"codigo_aplicacao": 35368}).rota() == "GET /v1/veiculos/35368"
     assert Consulta(tipo="busca_veiculos", parametros={"modelo": "FRONTIER"}).rota() == "GET /v1/veiculos?modelo=FRONTIER"
+
+
+def test_bateria_inclui_pecas_de_lista_de_aplicacoes(repo):
+    consultas = [c for c in gerar_bateria(repo) if c.tipo == "pecas_das_aplicacoes"]
+    assert consultas
+    assert all(c.parametros["codigos_aplicacao"] for c in consultas)
+    assert consultas[0].rota().startswith("POST /v1/veiculos/pecas ")

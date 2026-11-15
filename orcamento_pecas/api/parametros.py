@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import Path, Query
+from pydantic import BaseModel, ConfigDict, Field
 
 _TEM_TEXTO = r"\S"  # pelo menos um caractere que não seja espaço
 MAIOR_INTEIRO_SQLITE = 2**63 - 1  # acima disso o sqlite3 lança OverflowError (seria erro 500)
@@ -39,3 +40,24 @@ Pagina = Annotated[int, Query(ge=1, le=MAIOR_INTEIRO_SQLITE, description="Págin
 Limite = Annotated[int, Query(ge=1, le=200, description="Itens por página (padrão 50, máximo 200).", examples=[50])]
 CodigoAplicacao = Annotated[int, Path(ge=1, le=MAIOR_INTEIRO_SQLITE, description="Código da aplicação (APLICACAO.CodigoAplicacao).", examples=[35368])]
 CodigoProduto = Annotated[int, Path(ge=1, le=MAIOR_INTEIRO_SQLITE, description="Código do produto (PRODUTO.CodigoProduto).", examples=[6809])]
+
+
+class PedidoPecasAplicacoes(BaseModel):
+    """Corpo de POST /v1/veiculos/pecas."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [
+        {"codigos_aplicacao": [35368, 35369], "grupo": 39, "texto": "mancal"},
+    ]})
+
+    codigos_aplicacao: list[Annotated[int, Field(ge=1, le=MAIOR_INTEIRO_SQLITE)]] = Field(
+        min_length=1, max_length=200,
+        description="Códigos de aplicação (APLICACAO.CodigoAplicacao), de 1 a 200. Devolve as peças vinculadas a "
+        "qualquer um deles. Repetidos são ignorados.",
+    )
+    grupo: int | None = Field(
+        default=None, ge=1, le=MAIOR_INTEIRO_SQLITE,
+        description="Código do grupo de produto (ver /v1/grupos-produto). Ex.: 39 = BRONZINA.",
+    )
+    texto: str | None = Field(
+        default=None, description="Palavras que devem aparecer inteiras na descrição da peça (ex.: mancal std).",
+    )

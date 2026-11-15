@@ -178,3 +178,47 @@ def test_preco_zerado_ou_negativo_e_suspeito(criar_banco):
     assert {(e.chave["CodigoProduto"], e.valor_original) for e in suspeito.evidencias} == {(5580, 0.0), (5581, -1.5)}
     assert CodigoAlerta.PRECO_AUSENTE not in {a.codigo for a in r.alertas}
     assert CodigoAlerta.PRECO_SUSPEITO in r.revisao_humana.motivos
+
+
+# --- peças de uma lista de aplicações --------------------------------------------------
+
+
+def test_da_aplicacoes_e_a_uniao_das_pecas_de_cada_aplicacao(servico):
+    r = servico.da_aplicacoes([35368, 15365])
+    esperado = set(codigos(servico.da_aplicacao(35368))) | set(codigos(servico.da_aplicacao(15365)))
+    assert set(codigos(r)) == esperado
+    assert len(codigos(r)) == len(esperado) and r.total == len(esperado)
+    assert r.consulta["codigos_aplicacao"].normalizado == "15365,35368"
+
+
+def test_da_aplicacoes_com_um_codigo_equivale_a_da_aplicacao(servico):
+    unico = servico.da_aplicacao(35368, grupo=39)
+    lista = servico.da_aplicacoes([35368], grupo=39)
+    assert codigos(lista) == codigos(unico) == BRONZINAS_35368_ORDENADAS
+    assert [a.codigo for a in lista.alertas] == [a.codigo for a in unico.alertas]
+
+
+def test_da_aplicacoes_codigos_aplicacao_do_produto_so_da_consulta(servico):
+    r = servico.da_aplicacoes([35368], grupo=39)
+    assert all(p.codigos_aplicacao == [35368] for p in r.dados)
+
+
+def test_da_aplicacoes_remove_codigos_repetidos(servico):
+    assert codigos(servico.da_aplicacoes([35368, 35368], grupo=39)) == BRONZINAS_35368_ORDENADAS
+
+
+def test_da_aplicacoes_codigo_inexistente_gera_alerta_de_revisao(servico):
+    r = servico.da_aplicacoes([35368, 999999], grupo=39)
+    assert codigos(r) == BRONZINAS_35368_ORDENADAS
+    assert alerta(r, CodigoAlerta.APLICACAO_NAO_ENCONTRADA).contexto["codigos_aplicacao_inexistentes"] == [999999]
+    assert CodigoAlerta.APLICACAO_NAO_ENCONTRADA in r.revisao_humana.motivos
+
+
+def test_da_aplicacoes_todos_inexistentes(servico):
+    assert servico.da_aplicacoes([999999, 888888]) is None
+
+
+def test_da_aplicacoes_sem_pecas_responde_vazio_com_alerta(servico):
+    r = servico.da_aplicacoes([35368], texto="palavra inexistente")
+    assert r.dados == [] and r.total == 0
+    assert CodigoAlerta.PECAS_NAO_ENCONTRADAS in {a.codigo for a in r.alertas}

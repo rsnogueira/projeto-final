@@ -121,3 +121,12 @@ def test_v10_pathfinder_2015_sem_bronzina_e_sinalizado(cliente):
     corpo = cliente.get("/v1/pecas", params={"modelo": "pathfinder", "ano": 2015, "grupo": 39}).json()
     assert corpo["total"] == 0
     assert "PECAS_NAO_ENCONTRADAS" in corpo["revisao_humana"]["motivos"]
+
+
+def test_v6_pecas_de_lista_de_aplicacoes_e_a_uniao(cliente):
+    corpo = cliente.post("/v1/veiculos/pecas", json={"codigos_aplicacao": [35368, 15365], "grupo": 39}).json()
+    esperado = set()
+    for codigo in (35368, 15365):
+        esperado |= {p["codigo_produto"] for p in cliente.get(f"/v1/veiculos/{codigo}/pecas", params={"grupo": 39}).json()["dados"]}
+    assert {p["codigo_produto"] for p in corpo["dados"]} == esperado
+    assert {6809, 6810, 6811, 11837, 11838, 11839} <= esperado

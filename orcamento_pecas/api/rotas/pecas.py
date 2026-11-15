@@ -12,6 +12,7 @@ from orcamento_pecas.api.parametros import (
     Limite,
     Modelo,
     Pagina,
+    PedidoPecasAplicacoes,
     Texto,
 )
 from orcamento_pecas.api.rotas import RESPOSTA_404
@@ -24,6 +25,24 @@ _PRECO = (
     "preço ausente gera PRECO_AUSENTE e exige revisão humana. Produtos com a mesma descrição e o mesmo número-base "
     "geram POSSIVEL_PRODUTO_DUPLICADO; nada é mesclado."
 )
+
+
+@router.post(
+    "/veiculos/pecas",
+    response_model=Resposta[list[Produto]],
+    responses=RESPOSTA_404,
+    summary="Peças de várias aplicações",
+    description="Versão de `/veiculos/{codigo_aplicacao}/pecas` para uma lista de códigos de aplicação: devolve as "
+    "peças vinculadas a **qualquer** um deles, sem repetir produto. Só lê a base (POST apenas para aceitar a lista "
+    "no corpo). Códigos inexistentes geram APLICACAO_NAO_ENCONTRADA (revisão humana) e são ignorados; se nenhum "
+    "existir, responde 404. Aplicações existentes sem peças que atendam aos filtros respondem 200 com lista vazia "
+    "e PECAS_NAO_ENCONTRADAS." + _PRECO,
+)
+def pecas_das_aplicacoes(pedido: PedidoPecasAplicacoes, servico: PecasDep):
+    resposta = servico.da_aplicacoes(pedido.codigos_aplicacao, pedido.grupo, pedido.texto)
+    if resposta is None:
+        raise HTTPException(status_code=404, detail="Nenhuma das aplicações informadas foi encontrada.")
+    return resposta
 
 
 @router.get(

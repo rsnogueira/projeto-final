@@ -27,6 +27,7 @@ Na base real (2026-11-10), a auditoria executou 1.202 consultas e conferiu 57.81
 **2. Bateria de consultas.** Para cada modelo-base, em cada ano das suas faixas (a faixa aberta vai até o maior ano final da base), roda:
 - `motorizacoes` e `combustiveis`;
 - `/v1/pecas`: sem chave de motor, com cada chave candidata e com cada combustível;
+- `POST /v1/veiculos/pecas` com os códigos das aplicações compatíveis (até 200);
 - `motorizacoes` filtrada por cada combustível.
 
 Depois roda a busca de veículos por modelo, o detalhe e as peças de cada aplicação e o detalhe de cada produto vinculado.

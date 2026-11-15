@@ -1,5 +1,6 @@
 """Bateria determinística de consultas usada pela auditoria."""
 
+import json
 from collections import defaultdict
 from typing import Literal
 from urllib.parse import urlencode
@@ -17,7 +18,7 @@ from orcamento_pecas.dominio.normalizacao import (
 )
 
 TipoConsulta = Literal[
-    "motorizacoes", "combustiveis", "pecas_por_veiculo", "pecas_da_aplicacao", "produto", "aplicacao", "busca_veiculos",
+    "motorizacoes", "combustiveis", "pecas_por_veiculo", "pecas_da_aplicacao", "pecas_das_aplicacoes", "produto", "aplicacao", "busca_veiculos",
 ]
 _ROTAS: dict[str, str] = {
     "motorizacoes": "/v1/veiculos/motorizacoes",
@@ -25,6 +26,7 @@ _ROTAS: dict[str, str] = {
     "pecas_por_veiculo": "/v1/pecas",
     "busca_veiculos": "/v1/veiculos",
     "pecas_da_aplicacao": "/v1/veiculos/{codigo_aplicacao}/pecas",
+    "pecas_das_aplicacoes": "/v1/veiculos/pecas",
     "produto": "/v1/pecas/{codigo_produto}",
     "aplicacao": "/v1/veiculos/{codigo_aplicacao}",
 }
@@ -41,6 +43,9 @@ class Consulta(BaseModel):
         """Rota HTTP equivalente, para o revisor reproduzir a consulta no Swagger."""
         if self.tipo in _COM_QUERY:
             return f"GET {_ROTAS[self.tipo]}?{urlencode(self.parametros)}"
+        if self.tipo == "pecas_das_aplicacoes":
+            codigos = [int(c) for c in str(self.parametros["codigos_aplicacao"]).split(",")]
+            return f"POST {_ROTAS[self.tipo]} " + json.dumps({"codigos_aplicacao": codigos})
         return "GET " + _ROTAS[self.tipo].format(**self.parametros)
 
 
@@ -84,6 +89,8 @@ def gerar_bateria(repo: Repositorio) -> list[Consulta]:
             consultas.append(Consulta(tipo="motorizacoes", parametros=base))
             consultas.append(Consulta(tipo="combustiveis", parametros=base))
             consultas.append(Consulta(tipo="pecas_por_veiculo", parametros=base))
+            codigos = sorted({l["CodigoAplicacao"] for l in compativeis})[:200]
+            consultas.append(Consulta(tipo="pecas_das_aplicacoes", parametros={"codigos_aplicacao": ",".join(map(str, codigos))}))
             consultas += [Consulta(tipo="pecas_por_veiculo", parametros={**base, "chave_motor": c}) for c in chaves]
             for combustivel in combustiveis:
                 consultas.append(Consulta(tipo="motorizacoes", parametros={**base, "combustivel": combustivel}))
