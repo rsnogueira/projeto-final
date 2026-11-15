@@ -179,11 +179,7 @@ def test_obter_inexistente(servico):
 
 def test_kicks_2018_conflito_de_combustivel(servico):
     r = servico.combustiveis("kicks", 2018)
-    assert r.dados.unico is False
-    assert [(c.combustivel, c.codigos_aplicacao) for c in r.dados.combustiveis] == [
-        ("FLEX", [31383, 31483, 32111]),
-        ("GASOLINA", [15365, 15366]),
-    ]
+    assert r.dados == ["FLEX", "GASOLINA"]
     assert r.total == 2
     assert alerta(r, CodigoAlerta.COMBUSTIVEL_CONFLITANTE).contexto["chaves_motor"] == ["HR16DE|1.6|16V|L4|DOHC"]
     assert CodigoAlerta.MULTIPLOS_COMBUSTIVEIS in codigos_alerta(r)
@@ -191,14 +187,13 @@ def test_kicks_2018_conflito_de_combustivel(servico):
 
 def test_frontier_2008_combustivel_unico(servico):
     r = servico.combustiveis("frontier", 2008)
-    assert r.dados.unico is True
-    assert [c.combustivel for c in r.dados.combustiveis] == ["DIESEL"]
-    assert len(r.dados.combustiveis[0].valores) == 14
+    assert r.dados == ["DIESEL"]
+    assert r.total == 1
 
 
 def test_combustiveis_modelo_inexistente(servico):
     r = servico.combustiveis("xyz", 2018)
-    assert r.dados.combustiveis == [] and r.dados.unico is False
+    assert r.dados == [] and r.total == 0
     assert CodigoAlerta.MODELO_NAO_ENCONTRADO in codigos_alerta(r)
 
 

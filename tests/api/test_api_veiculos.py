@@ -26,8 +26,7 @@ def test_resposta_http_igual_a_do_servico(cliente, app, banco_teste):
 
 def test_combustiveis(cliente):
     corpo = cliente.get("/v1/veiculos/combustiveis", params={"modelo": "kicks", "ano": 2018}).json()
-    assert corpo["dados"]["unico"] is False
-    assert [c["combustivel"] for c in corpo["dados"]["combustiveis"]] == ["FLEX", "GASOLINA"]
+    assert corpo["dados"] == ["FLEX", "GASOLINA"]
 
 
 def test_rotas_fixas_nao_capturadas_por_codigo(cliente):

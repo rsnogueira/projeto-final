@@ -19,7 +19,6 @@ from orcamento_pecas.dominio.alertas import CodigoAlerta, consolidar_alertas, cr
 from orcamento_pecas.dominio.modelos import (
     Alerta,
     Aplicacao,
-    DadosCombustiveis,
     DadosMotorizacoes,
     Evidencia,
     Produto,
@@ -58,7 +57,7 @@ def _mesmo_valor(a: object, b: object) -> bool:
 
 
 def _aplicacoes(dados: Any) -> list[Aplicacao]:
-    if isinstance(dados, (DadosMotorizacoes, DadosCombustiveis)):
+    if isinstance(dados, DadosMotorizacoes):
         return dados.aplicacoes
     if isinstance(dados, Aplicacao):
         return [dados]
@@ -121,8 +120,8 @@ def auditar_resposta(resposta: Resposta, repo: Repositorio, filtros: dict[str, A
         coerente_motor = (dados.motor_identificado == dados.candidatos[0]) if esperado else dados.motor_identificado is None
         if dados.identificado != esperado or not coerente_motor:
             falha("I4", f"identificado={dados.identificado} com {len(dados.candidatos)} candidato(s)")
-    if isinstance(dados, DadosCombustiveis) and dados.unico != (len(dados.combustiveis) == 1):
-        falha("I4", f"unico={dados.unico} com {len(dados.combustiveis)} combustível(is)")
+    if isinstance(dados, list) and dados and all(isinstance(c, str) for c in dados) and dados != sorted({c for c in dados if c == c.upper()}):
+        falha("I4", f"combustíveis {dados!r} não são distintos, em maiúsculas e ordenados")
 
     # I5: aplicações satisfazem os filtros (rechecado a partir dos valores originais)
     filtros = filtros or {}

@@ -23,7 +23,7 @@ O caminho do banco tem esta prioridade: `--banco`, depois a variável `ORCAMENTO
 | `GET /grupos-produto` | — | Grupos de peça (ex.: 39 = BRONZINA) e a quantidade de produtos. |
 | `GET /veiculos` | `modelo`, `ano`, `fabricante`, `combustivel` (todos opcionais), `pagina`, `limite` | Busca paginada de aplicações. |
 | **`GET /veiculos/motorizacoes`** | `modelo`\*, `ano`\*, `fabricante`, `combustivel` | Motores candidatos para modelo e ano. Diz se o motor está `identificado`. |
-| **`GET /veiculos/combustiveis`** | `modelo`\*, `ano`\*, `fabricante` | Combustíveis distintos para modelo e ano, com conflitos. |
+| **`GET /veiculos/combustiveis`** | `modelo`\*, `ano`\*, `fabricante` | `dados` é um array de combustíveis distintos, em maiúsculas (ex.: `["FLEX"]`); conflitos e evidências ficam nos alertas. |
 | `GET /veiculos/{codigo_aplicacao}` | — | Detalhe de uma aplicação. |
 | `GET /veiculos/{codigo_aplicacao}/pecas` | `grupo`, `texto` | Peças da aplicação (equivale a `qry_produto_por_veiculo.sql`, filtrada). |
 | `GET /pecas` | `modelo`\*, `ano`\*, `chave_motor`, `fabricante`, `combustivel`, `grupo`, `texto`, `pagina`, `limite` | Peças compatíveis com o veículo ou com o motor. |

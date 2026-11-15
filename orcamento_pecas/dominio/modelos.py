@@ -173,12 +173,6 @@ class CandidatoMotor(BaseModel):
     codigos_aplicacao: list[int]
 
 
-class ItemCombustivel(BaseModel):
-    combustivel: str | None
-    valores: list[ValorRastreado[str]]
-    codigos_aplicacao: list[int]
-
-
 class Produto(BaseModel):
     codigo_produto: int
     descricao: ValorRastreado[str]
@@ -203,12 +197,6 @@ class DadosMotorizacoes(BaseModel):
     motor_identificado: CandidatoMotor | None
     candidatos: list[CandidatoMotor]
     atributos_distintivos: dict[str, list[str | None]] = Field(description="Atributos que variam entre os candidatos (null = ausente na base).")
-    aplicacoes: list[Aplicacao]
-
-
-class DadosCombustiveis(BaseModel):
-    unico: bool = Field(description="true somente quando há exatamente um combustível.")
-    combustiveis: list[ItemCombustivel]
     aplicacoes: list[Aplicacao]
 
 

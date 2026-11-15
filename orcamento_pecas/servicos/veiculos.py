@@ -12,11 +12,9 @@ from orcamento_pecas.dominio.modelos import (
     Aplicacao,
     CandidatoMotor,
     Correspondencia,
-    DadosCombustiveis,
     DadosMotorizacoes,
     FaixaAnoNormalizada,
     Fonte,
-    ItemCombustivel,
     ParametroEcoado,
     Resposta,
 )
@@ -283,26 +281,19 @@ class ServicoVeiculos:
         pares, alertas = self.resolver_aplicacoes(modelo, ano, fabricante)
         aplicacoes, alertas_aplicacoes = self.montar_aplicacoes(pares)
         alertas += alertas_aplicacoes
-        grupos: dict[str | None, list[Aplicacao]] = defaultdict(list)
+        primeira_por_combustivel: dict[str, Aplicacao] = {}
         for aplicacao in aplicacoes:
-            grupos[aplicacao.combustivel.normalizado].append(aplicacao)
-        itens = [
-            ItemCombustivel(
-                combustivel=nome,
-                valores=[a.combustivel for a in grupos[nome]],
-                codigos_aplicacao=[a.codigo_aplicacao for a in grupos[nome]],
-            )
-            for nome in sorted(grupos, key=_ordem_com_nulos_no_fim)
-        ]
-        if len(itens) > 1:
+            if aplicacao.combustivel.normalizado:
+                primeira_por_combustivel.setdefault(aplicacao.combustivel.normalizado, aplicacao)
+        nomes = sorted(primeira_por_combustivel)
+        if len(nomes) > 1:
             alertas.append(criar_alerta(
                 CodigoAlerta.MULTIPLOS_COMBUSTIVEIS,
-                [item.valores[0].evidencia for item in itens],
-                combustiveis=[item.combustivel for item in itens],
+                [primeira_por_combustivel[nome].combustivel.evidencia for nome in nomes],
+                combustiveis=nomes,
             ))
         alertas += alertas_conflito_combustivel(aplicacoes)
-        dados = DadosCombustiveis(unico=len(itens) == 1, combustiveis=itens, aplicacoes=aplicacoes)
-        return montar_resposta(consulta, dados, len(itens), alertas, self.fonte)
+        return montar_resposta(consulta, nomes, len(nomes), alertas, self.fonte)
 
     def buscar(
         self,

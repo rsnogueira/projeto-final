@@ -55,11 +55,7 @@ def test_v1_frontier_2008_motorizacoes(cliente):
 
 def test_v2_kicks_2018_combustiveis(cliente):
     corpo = cliente.get("/v1/veiculos/combustiveis", params={"modelo": "kicks", "ano": 2018}).json()
-    assert len(corpo["dados"]["aplicacoes"]) == 12
-    assert [(c["combustivel"], c["codigos_aplicacao"]) for c in corpo["dados"]["combustiveis"]] == [
-        ("FLEX", [31383, 31483, 32111, 34585, 34586]),
-        ("GASOLINA", [15365, 15366, 15368, 15369, 15370, 15372, 15373]),
-    ]
+    assert corpo["dados"] == ["FLEX", "GASOLINA"]
     assert _alerta(corpo, "COMBUSTIVEL_CONFLITANTE")["contexto"]["chaves_motor"] == ["HR16DE|1.6|16V|L4|DOHC"]
     assert "MULTIPLOS_COMBUSTIVEIS" in {a["codigo"] for a in corpo["alertas"]}
 
@@ -75,8 +71,12 @@ def test_v3_bronzinas_da_aplicacao_35368(cliente):
 
 def test_v4_frontier_2008_combustivel_unico(cliente):
     corpo = cliente.get("/v1/veiculos/combustiveis", params={"modelo": "frontier", "ano": 2008}).json()
-    assert corpo["dados"]["unico"] is True
-    assert [c["combustivel"] for c in corpo["dados"]["combustiveis"]] == ["DIESEL"]
+    assert corpo["dados"] == ["DIESEL"]
+
+
+def test_combustiveis_march_2013_somente_flex(cliente):
+    corpo = cliente.get("/v1/veiculos/combustiveis", params={"modelo": "MARCH", "ano": 2013}).json()
+    assert corpo["dados"] == ["FLEX"]
 
 
 def test_v5_modelo_inexistente(cliente):

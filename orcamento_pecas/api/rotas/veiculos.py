@@ -13,7 +13,7 @@ from orcamento_pecas.api.parametros import (
     Pagina,
 )
 from orcamento_pecas.api.rotas import RESPOSTA_404
-from orcamento_pecas.dominio.modelos import Aplicacao, DadosCombustiveis, DadosMotorizacoes, Resposta
+from orcamento_pecas.dominio.modelos import Aplicacao, DadosMotorizacoes, Resposta
 
 router = APIRouter(tags=["Veículos"])
 
@@ -41,9 +41,10 @@ def motorizacoes(modelo: Modelo, ano: Ano, servico: VeiculosDep, fabricante: Fab
 
 @router.get(
     "/veiculos/combustiveis",
-    response_model=Resposta[DadosCombustiveis],
+    response_model=Resposta[list[str]],
     summary="Combustíveis por modelo e ano",
-    description="Combustíveis distintos das aplicações do modelo e ano, cada um com suas evidências. "
+    description="`dados` é a lista de combustíveis distintos (em maiúsculas, ordenados) das aplicações do modelo "
+    "e ano, p. ex. `[\"FLEX\"]`. Combustível ausente na base não entra na lista. As evidências ficam nos alertas. "
     "Mais de um combustível gera MULTIPLOS_COMBUSTIVEIS; o mesmo motor com combustíveis diferentes gera "
     "COMBUSTIVEL_CONFLITANTE, que exige revisão humana." + _ENVELOPE,
 )
