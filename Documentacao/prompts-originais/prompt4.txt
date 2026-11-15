@@ -1,0 +1,42 @@
+Leia e siga integralmente o CLAUDE.md.
+
+Agora analise o projeto e apresente um plano completo de implementação. O plano deve partir do estado atual do projeto, que contém apenas
+
+- .venv;
+- CLAUDE.md;
+
+A versão inicial terá somente a API com endpoints de consulta na base sqlite.
+Os endpoits serão criados por você com base no banco de dados.
+Sempre que possível, considere os principais atributos dos veículos que são: fabricante, modelo, ano de fabricação e combustível.
+Considere também o arquivo qry_produto_por_veiculo.sql
+
+endpoits obrigatorios:
+   - busca motorizacao por modelo e ano do veículo
+   - combustiveis para um dado modelo e ano de veículo
+
+
+O plano deve cobrir todo o projeto, incluindo
+
+1. estrutura de diretórios e arquivos;
+2. arquitetura dos módulos Python;
+3. modelos de dados;
+4. auditoria automática e revisão manual por amostragem;
+5. interface de execução;
+6. testes unitários;
+7. validação real controlada;
+8. documentação;
+9. geração final do requirements.txt;
+10. registro de pendências;
+11. preparação para versionamento no GitHub.
+
+Organize a execução em etapas pequenas e verificáveis, mas evite microgerenciar cada função.
+
+Ao final, apresente
+1. uma visão geral da arquitetura;
+2. a sequência numerada das etapas;
+3. os arquivos previstos;
+4. os testes previstos;
+5. as dependências prováveis;
+6. os pontos de validação;
+
+Aguarde minha aprovação antes de implementar qualquer parte do plano.

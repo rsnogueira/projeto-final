@@ -1,0 +1,16 @@
+Agora quero criar o CLAUDE.md deste projeto. Use a skill using-superpowers para estruturar o processo, mas nesta etapa crie somente o CLAUDE.md.
+O arquivo deverá conter as regras permanentes do repositório, sem detalhar o procedimento completo de análise dos pedidos. Esse procedimento ficará na futura skill específica.
+
+Planeje e inclua as seguintes seções e regras:
+
+Objetivo do projeto
+Escopo
+Ambiente do projeto
+Processo de trabalho do agente
+Uso das skills
+Regras de engenharia
+Confiabilidade dos dados
+Validação
+Versionamento
+
+Depois de criar confirme que somente esse arquivo foi criado;
