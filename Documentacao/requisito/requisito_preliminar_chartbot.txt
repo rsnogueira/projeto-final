@@ -1,0 +1,42 @@
+Fluxo inicial
+
+1. Usuário acessa o sistema.
+2. Mostrar mensagem de boas vindas.
+3. Usuário faz pergunta inicial.
+
+4. Sistema avalia se a mensagem é compreensível.
+5. Se não, exibe a mensagem:
+"Desculpe, não compreendi. Poderia reformular a pergunta?"
+
+6. Se sim, verifica se trata-se de pergunta sobre peça automotiva de motor.
+7. Se não, informa: "Desculpe. Sou um assistente especializado em informações sobre peças de motor automotivo".
+
+8. Caso sim:
+9. Verifica se existem na pergunta: modelo de veículo, ano de fabricação, peça desejada, motorização (opcional), e combustível (opcional).
+
+10. No caso de ausência de qualquer dos dados obrigatórios:
+11. Solicitar "poderia, por favor me informar o {dado faltante}, 
+até que todos os dados obrigatórios serem fornecidos.
+
+12. O sistema, via API, realiza uma busca com os dados fornecidos.
+
+13. Caso o retorno contenha mais de um tipo motor, vamos perguntar qual o motor.
+
+14. Caso o retorno contenha mais de um tipo de combustível, vamos perguntar qual o combustível.
+
+15. Caso o sistema não encontre correspondências (exemplo: "Quero um carburador para Rural Willys, ano 2000."), o sistema informa: "Não encontramos este veículo na base {dados do veículo}; certifique-se que os dados etão corretos".
+
+16. Caso encontre 1 ou mais veículos e não haja ambiguidade de motor:
+Informar que o veículo foi encontrado com sucesso: {dados do veículo}.
+
+17. Caso haja ambiguidade de motor, perguntar:
+"O motor do seu véiculo é um destes da lista?" {listar os motores, numerando-os}
+Ex: 
+	1. 4.07 TCE SPRINT 2.8 12V L4 SOHC
+	2. YD25ETI 2.5 16V L4 DOHC
+	3. M9T - 2.3L 16V DOHC L4
+	4. YD25DDTI 2.5L 16V
+	5. SPRINT EURO 2 2.8 L 12V SOHC L4
+
+18. Caso o usuário informe com sucesso um dos motores da lista, 
+Informar que o veículo foi encontrado com sucesso: {dados do veículo}.
