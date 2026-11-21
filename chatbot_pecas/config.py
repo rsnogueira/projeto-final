@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from chatbot_pecas.erros import ConfiguracaoInvalida
 
@@ -31,9 +32,15 @@ def carregar_configuracao(ambiente: Mapping[str, str]) -> Configuracao:
             f"(PowerShell: $env:{VARIAVEL_CHAVE} = \"...\")."
         )
     saida = Path(ambiente.get("CHATBOT_SAIDA") or SAIDA_PADRAO)
+    url_api = (ambiente.get("ORCAMENTO_API_URL") or URL_API_PADRAO).strip().rstrip("/")
+    partes = urlsplit(url_api)
+    if partes.scheme.lower() not in ("http", "https") or not partes.netloc:
+        raise ConfiguracaoInvalida(
+            f"ORCAMENTO_API_URL precisa ser um endereço http ou https (ex.: {URL_API_PADRAO}); recebido: {url_api!r}"
+        )
     return Configuracao(
         chave_llm=chave,
         modelo=(ambiente.get("CHATBOT_MODELO") or MODELO_PADRAO).strip(),
-        url_api=(ambiente.get("ORCAMENTO_API_URL") or URL_API_PADRAO).strip().rstrip("/"),
+        url_api=url_api,
         pasta_saida=saida if saida.is_absolute() else RAIZ_PROJETO / saida,
     )
