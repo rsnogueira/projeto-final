@@ -103,6 +103,15 @@ def test_bom_da_entrada_removido(tmp_path, transporte_api):
     assert f"Usuário: {IDENTIFICACAO}" in txt
 
 
+@pytest.mark.base_real
+def test_sair_com_bom_encerra(tmp_path, transporte_api):
+    interpretador = InterpretadorFalso({})
+    assert main(ambiente=_ambiente(tmp_path), saida=lambda texto: None, entrada=_entrada(IDENTIFICACAO, "﻿sair"),
+                transporte=transporte_api, interpretador=interpretador) == 0
+    assert interpretador.chamadas == []
+    assert "Usuário: sair" not in _txt(tmp_path)
+
+
 def test_main_reconfigura_utf8(monkeypatch):
     class Fluxo:
         def __init__(self):

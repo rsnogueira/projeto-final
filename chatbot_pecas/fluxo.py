@@ -14,6 +14,7 @@ from typing import Protocol
 from chatbot_pecas.api import ClienteApi
 from chatbot_pecas.compatibilidade import candidatos_compativeis, extrair_atributos
 from chatbot_pecas.conferencia import aparece_no_texto, classificar_ano, mascarar
+from chatbot_pecas.entrada import limpar_entrada
 from chatbot_pecas.erros import FalhaTecnica
 from chatbot_pecas.identificacao import extrair_identificacao
 from chatbot_pecas.interpretacao import Interpretacao, Interpretador, PerguntaAceitavel, VeiculoPedido
@@ -99,6 +100,7 @@ class Conversa:
         return self._enviar([MENSAGENS["M1"], MENSAGENS["M2"]])
 
     def responder(self, texto: str) -> list[str]:
+        texto = limpar_entrada(texto)  # antes de gravar e de processar: sem caracteres de controle
         self.registro.escrever("Usuário", texto)
         try:
             respostas = self._processar(texto)

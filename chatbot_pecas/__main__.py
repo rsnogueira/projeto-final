@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from chatbot_pecas.api import ClienteApi, Transporte, transporte_urllib
 from chatbot_pecas.config import carregar_configuracao
+from chatbot_pecas.entrada import limpar_entrada
 from chatbot_pecas.erros import ConfiguracaoInvalida, FalhaTecnica
 from chatbot_pecas.fluxo import Conversa
 from chatbot_pecas.interpretacao import Interpretador, InterpretadorGemini
@@ -47,10 +48,10 @@ def main(argv: Sequence[str] | None = None, *, entrada: Callable[[str], str] = i
             saida(f"Chatbot: {mensagem}")
         while True:
             try:
-                texto = entrada("Você: ").lstrip("﻿")  # BOM que o PowerShell põe ao enviar texto por pipe
+                texto = entrada("Você: ")  # BOM e caracteres de controle saem em Conversa.responder
             except EOFError:
                 break
-            if texto.strip().lower() == "sair":
+            if limpar_entrada(texto).lower() == "sair":
                 break
             for mensagem in conversa.responder(texto):
                 saida(f"Chatbot: {mensagem}")
