@@ -8,13 +8,12 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
 
 - Atributos principais do veículo: **fabricante, modelo, ano de fabricação e combustível**. Para buscar peças, modelo, ano e peça são obrigatórios; motorização e combustível são opcionais.
 - Terminologia: **fabricante** é sempre o do veículo (`FABRICANTE`, via `APLICACAO.CodigoFabricante`); **fornecedor** é sempre o das peças. Hoje todas as peças da base vêm de um único fornecedor, a **Riosulense**. Essa informação foi confirmada pelo usuário: a base não tem coluna de fornecedor.
-- Fluxo esperado: triar a mensagem (é compreensível? trata de peças de motor?) → interpretar o pedido → identificar o motor com precisão, pedindo informações complementares enquanto houver ambiguidade → buscar as peças na base → gerar JSON com evidências → registrar em TXT dados ausentes, ambiguidades e itens para revisão humana → auditar antes de concluir.
+- Fluxo esperado: dar boas-vindas e identificar o usuário (nome e telefone) → triar a mensagem (é compreensível? trata de peças de motor?) → interpretar o pedido → identificar o motor com precisão, pedindo informações complementares enquanto houver ambiguidade → buscar as peças na base → gerar JSON com evidências → registrar em TXT dados ausentes, ambiguidades e itens para revisão humana → auditar antes de concluir. A v2 cobre esse fluxo até a identificação do veículo. A busca de peças e o orçamento ficam para a v3.
 - Além do orçamento, o chatbot responde se a empresa trabalha com peças de um fornecedor, com veículos de um fabricante ou com um modelo de veículo, e que tipo de pergunta atende. Mensagem sobre outro assunto recebe a resposta padrão: o chatbot atende somente consultas de peças de motor.
-- Saída: **a resposta do chatbot**. Por trás dela ficam o JSON com evidências devolvido pela API e o TXT de pendências.
 
 ## Escopo
 
-### v1 — API de consulta (atual)
+### v1 — API de consulta (concluído)
 - Microserviço de API em **FastAPI**, servido por **Uvicorn** e documentado via **Swagger** (`/docs`), que expõe as informações do banco.
 - Fonte única e fixa: SQLite em `Database/SQLite/db_proj_final.db`.
 - Código Python para todas as etapas determinísticas: consulta, normalização, filtragem de motores candidatos, montagem do JSON, verificações de auditoria.
@@ -22,30 +21,41 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
 - `requirements.txt` apenas com as dependências realmente usadas.
 - A interpretação da linguagem natural é feita pelo agente, guiado pela skill do projeto.
 
-### v2 — Chatbot (requisitos em detalhamento)
-- Chatbot no Google Colab, com uma LLM acessada por API compatível com a da OpenAI (provavelmente Gemini), que consome a API da v1 por HTTP.
-- Requisito obrigatório: o fluxo de conversa de `Documentacao/requisito/requisito_preliminar_chatbot.txt`. A skill do projeto é a referência do comportamento.
-- Registro em TXT de dados ausentes, ambiguidades e itens para revisão humana, gerado pelo código.
-- A consulta à FIPE pelo servidor MCP `fipex` (`.mcp.json`) será avaliada no detalhamento dos requisitos.
+### v2 — Chatbot: prova de conceito no terminal (requisitos em detalhamento)
+- Prova de conceito cuja interface é o terminal, executada localmente pelo `.venv` (ver "Ambiente do projeto"). O chatbot consome a API da v1 por HTTP, com a API no ar.
+- Requisito obrigatório: o fluxo de conversa de `Documentacao/requisito/requisito_preliminar_chatbot.txt`, das boas-vindas e da identificação do usuário (nome e telefone) até "veículo encontrado com sucesso". As mensagens do requisito são usadas com a ortografia corrigida.
+- A skill do projeto é a referência do comportamento. Criá-la é a primeira etapa da v2, antes do código do chatbot (ver "Uso das skills").
+- Alcance: a v2 usa a API só para identificar o veículo (motorizações e combustíveis). A peça desejada é coletada, por ser dado obrigatório, mas a busca de peças e o orçamento ficam para a v3.
+- Perguntas aceitáveis:
+  - fabricante e modelo: respondidas com os dados da API;
+  - tipo de pergunta atendida: texto fixo;
+  - fornecedor (Riosulense): configuração fixa do chatbot, apresentada como informação confirmada pelo usuário, e não como evidência da base.
+- LLM: Gemini (`gemini-3.5-flash-lite` ou outro que melhor atenda às necessidades do projeto). O modelo é configurável e não fica fixo no código. A chave (token) é lida de uma variável de ambiente da sessão do terminal e em hipótese alguma é versionada (ver "Regras de engenharia").
+- Registro da sessão: um arquivo TXT por sessão, em `saidas/chat/`, com o nome `ddmmaaaa_chat_{#}.txt`. O `{#}` é sequencial no dia e começa em 1 (ex.: `20112026_chat_1.txt`).
+  - Cada mensagem começa pela hora do envio e pelo autor: `[HH:MM:SS] Chatbot: …` ou `[HH:MM:SS] Usuário: …`.
+  - O fim do arquivo traz a seção de pendências da sessão (dados ausentes, ambiguidades e itens para revisão humana), com o código do alerta e a evidência.
+- FIPE: a consulta pelo servidor MCP `fipex` (`.mcp.json`) pode ser usada para dar precisão à identificação e à confirmação do veículo, nos limites de "Confiabilidade dos dados".
 
 ### v3
 - Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada. Onde guardar o cadastro se decide no plano da v3: o banco é somente leitura e alterá-lo exige autorização explícita.
-- Interface web do chatbot (sugestão: Gradio).
+- Integração com a API para consulta de peças e montagem do orçamento.
 
 ### Fora do escopo até nova decisão
-- Servidores MCP, inclusive o `fipex`: não usar como fonte de dados nem no código enquanto a v2 não decidir.
+- Servidores MCP, exceto o `fipex` a partir da v2, e só para identificar e confirmar o veículo.
 - Busca por sinônimos antes da v3.
-- Qualquer fonte de dados além do SQLite.
+- Busca de peças e orçamento no chatbot antes da v3.
+- Interface web do chatbot (sugestão anterior: Gradio).
+- Qualquer fonte de dados além do SQLite. A FIPE, na v2, só apoia a identificação do veículo. Ela não é fonte de dados de peças, motores nem compatibilidade.
 
 ## Ambiente do projeto
 
 - **Python 3.13**, exclusivamente pelo ambiente virtual existente em `.venv` (hoje 3.13.9).
 - **Nunca criar outro ambiente virtual** (`python -m venv`, `virtualenv`, `conda`, `uv venv`, ambientes do `poetry` etc.).
 - Sempre usar o interpretador do `.venv`: `.venv\Scripts\python.exe`, e pip via `.venv\Scripts\python.exe -m pip`. Nunca usar o Python global.
-- Essas regras valem para o desenvolvimento local (API e testes). O chatbot da v2 roda no runtime do Google Colab, que não conta como outro ambiente virtual do projeto.
+- Essas regras valem para todo o desenvolvimento e a execução local: API, chatbot da v2 e testes.
 - Instalar dependências apenas quando um plano aprovado as exigir.
 - Sistema: Windows 11. Terminal principal: PowerShell 5.1 (Git Bash também disponível).
-- Stack: FastAPI, Uvicorn, Swagger (gerado pelo FastAPI), pytest para testes. Na v2: Google Colab e LLM por API compatível com a da OpenAI (provavelmente Gemini). Na v3: Gradio (sugestão).
+- Stack: FastAPI, Uvicorn, Swagger (gerado pelo FastAPI), pytest para testes. Na v2: LLM Gemini, com a chave em variável de ambiente da sessão, e, opcionalmente, o servidor MCP `fipex`.
 - Base de dados (modelo ER em `Documentacao/MER/modelo_ER_Proj_v1.png`):
   - `APLICACAO`: veículos (`FaixaAno`, `Motorizacao`, `Combustivel`, `DescricaoAplicacao`, `AnoInicioFabricacao`, `AnoFimFabricacao`).
   - `PRODUTO`: peças (inclui `PrecoProduto`).
@@ -89,7 +99,7 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
   - Antes de declarar concluído: `superpowers:verification-before-completion`
   - Fim de funcionalidade relevante: `superpowers:requesting-code-review`
 - **Skill do projeto para análise dos pedidos de orçamento**:
-  - Será criada com `skill-creator:skill-creator`, em `.claude/skills/`.
+  - Será criada com `skill-creator:skill-creator`, em `.claude/skills/`. Ainda não existe: criá-la é a primeira etapa da v2, antes do código do chatbot.
   - É mantida como referência permanente: **toda tarefa do projeto a segue como guia**, inclusive a implementação do chatbot da v2. Ela concentra o procedimento completo de análise: triagem da mensagem, perguntas aceitáveis, interpretação do pedido, perguntas complementares, identificação do motor, busca de peças, evidências e auditoria, alinhados ao fluxo de conversa do requisito preliminar.
   - Mudanças nela são feitas via `skill-creator:skill-creator`, com plano aprovado.
   - Enquanto ela não existir, valem as regras deste arquivo. Não improvisar o procedimento de análise.
@@ -98,7 +108,10 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
 ## Regras de engenharia
 
 - Python para tudo que é determinístico: a mesma entrada deve produzir a mesma saída.
-- Proibido chamar APIs de LLM no pacote da API (`orcamento_pecas`) e ter SDK de LLM entre as dependências dele. A partir da v2, o chatbot fica fora desse pacote e pode chamar a LLM, mas acessa a base somente pela API, nunca o SQLite direto.
+- Proibido chamar APIs de LLM no pacote da API (`orcamento_pecas`) ou importar nele um SDK de LLM.
+- A partir da v2, o chatbot fica num pacote próprio, fora de `orcamento_pecas`. Ele pode chamar a LLM, mas acessa a base somente pela API, nunca o SQLite direto. As dependências do chatbot ficam numa seção própria do `requirements.txt`.
+- Na v2, a LLM só interpreta. Ela faz a triagem da mensagem e extrai os dados do pedido (modelo, ano, peça, motorização, combustível) em saída estruturada, validada por modelos Pydantic antes do uso. O código conduz o fluxo, faz as perguntas, chama a API e monta as respostas com as mensagens do requisito preliminar.
+- Dados pessoais (nome e telefone) são tratados pelo código, sem LLM e sem FIPE, e ficam registrados apenas no TXT da sessão, que não é versionado.
 - **Banco somente leitura**: abrir o SQLite em modo read-only (`mode=ro`). Nunca alterar `db_proj_final.db`, nem para corrigir dados. Correções viram itens para revisão humana.
 - SQL sempre parametrizado. Nunca concatenar entrada do usuário em SQL.
 - API: todo endpoint com modelos Pydantic de entrada e de saída, descrição e exemplos, para que o Swagger documente o contrato completo.
@@ -107,7 +120,8 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
 - Ler e gravar texto em UTF-8, preservando acentos (JSON com `ensure_ascii=False`).
 - Testes com pytest, em `tests/`. Não dependem de rede. Usam o banco em modo leitura ou bases SQLite de teste criadas pelos próprios testes em diretório temporário.
 - Arquivos de saída (JSON, TXT e outros) são sempre gerados pelo código, nunca editados à mão.
-- Nenhuma dependência sem uso real. Nenhum segredo ou credencial no código nem em notebook: a chave da LLM fica nos *secrets* do Colab ou em variável de ambiente.
+- Nenhuma dependência sem uso real.
+- Nenhum segredo ou credencial em código, arquivo versionado, TXT de sessão ou mensagem de erro. A chave da LLM fica só em variável de ambiente da sessão do terminal.
 
 ## Confiabilidade dos dados
 
@@ -116,9 +130,15 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
 - Preservar sempre, lado a lado, o **valor original** (como está na base) e o **valor normalizado**.
 - Todo valor usado no resultado carrega sua evidência: tabela, chave do registro, coluna e valor original.
 - Conhecimento do agente e fontes externas (web, MCP) **não são evidência**. No máximo, motivam um item para revisão humana.
-- O chatbot só apresenta valores devolvidos pela API. A LLM não completa preço, motor, compatibilidade, fornecedor ou sinônimo com conhecimento próprio.
+- FIPE (a partir da v2):
+  - só ajuda a interpretar e confirmar o que o usuário informou (fabricante, modelo, ano);
+  - o que o chatbot apresenta sobre o veículo vem da API;
+  - divergência entre FIPE e base vira pendência para revisão humana;
+  - falha na consulta à FIPE não interrompe o fluxo.
+- O chatbot só apresenta valores devolvidos pela API. A única exceção é o fornecedor, informação fixa confirmada pelo usuário. A LLM não completa preço, motor, compatibilidade, fornecedor ou sinônimo com conhecimento próprio.
 - Até a v3 não há sinônimos: peça não encontrada é informada ao usuário e registrada para revisão humana, e nem o agente nem a LLM propõem sinônimos. Na v3, o resultado obtido por sinônimo é sinalizado como tal e traz a evidência do registro de sinônimo.
 - O motor só é considerado identificado quando a base deixa **exatamente um** candidato. Com mais de um, perguntar informações complementares. Nunca escolher por suposição.
+- Com mais de um combustível para o veículo, perguntar qual. Um conflito de combustível da base (o mesmo motor em combustíveis diferentes) continua exigindo revisão humana mesmo depois da resposta do usuário.
 - Sinalizar explicitamente conflitos, ambiguidades, duplicidades e baixa confiança.
 - Exigir revisão humana quando houver conflito não resolvido, baixa confiança, dado ausente que afete o orçamento, ou preço ausente, zerado ou suspeito.
 - Não atribuir significado a colunas desconhecidas sem evidência ou confirmação do usuário. Hoje: `PRODUTO.CpoAuxProd5`, `CpoAuxProd25`, `PCs`, `CodigoSimilar`, `NumeroProdutoPesq`.
@@ -141,9 +161,22 @@ Antes de declarar qualquer tarefa concluída:
    - dados ausentes estão como `null` e registrados;
    - conflitos e ambiguidades estão listados;
    - os itens para revisão humana estão presentes quando exigidos;
-   - os totais recalculados batem com os itens;
-   - a partir da v2, JSON e TXT são consistentes entre si: todo item para revisão humana do JSON aparece no TXT.
-5. **Conversa (a partir da v2)**: validar os cenários do requisito preliminar: mensagem não compreendida, fora de escopo, dado obrigatório ausente, veículo não encontrado, ambiguidade de motor, ambiguidade de combustível e perguntas aceitáveis.
+   - os totais recalculados batem com os itens, quando houver orçamento (a partir da v3);
+   - a partir da v2, a seção de pendências do TXT da sessão contém todo item para revisão humana das respostas da API usadas na sessão.
+5. **Conversa (a partir da v2)**:
+   - Validar os cenários do requisito preliminar:
+     - boas-vindas e identificação (nome e telefone);
+     - mensagem não compreendida;
+     - fora de escopo;
+     - dado obrigatório ausente;
+     - veículo não encontrado;
+     - ambiguidade de motor (lista numerada);
+     - ambiguidade de combustível;
+     - veículo encontrado;
+     - perguntas aceitáveis.
+   - Conferir o TXT da sessão: nome do arquivo, hora e autor em cada mensagem e seção de pendências.
+   - Os testes automatizados usam LLM e FIPE simuladas, sem rede.
+   - A execução com o Gemini real é manual, com a chave do usuário. O que não for executado fica registrado como pendente.
 6. Falhas são relatadas com a saída do comando, sem omitir nem suavizar.
 7. Sem evidência de verificação, não afirmar sucesso.
 
@@ -156,4 +189,4 @@ Antes de declarar qualquer tarefa concluída:
 - Nunca versionar `.venv/`, `.claude/settings.local.json`, credenciais ou arquivos temporários.
 - `db_proj_final.db` é versionado e não é alterado por código. Qualquer mudança no banco só com autorização explícita.
 - `requirements.txt` é versionado e atualizado a cada mudança de dependência.
-- O notebook do chatbot (v2) é versionado sem saídas de células e sem chaves.
+- Nunca versionar a chave da LLM nem os TXT de sessão do chatbot, que ficam em `saidas/`, já listada no `.gitignore`.
