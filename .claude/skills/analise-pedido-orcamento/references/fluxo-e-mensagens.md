@@ -32,6 +32,24 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M22 | falha técnica (API fora do ar, erro HTTP, falha da LLM) | `Desculpe, não consegui concluir a consulta por uma falha técnica. Poderia tentar novamente em instantes?` | proposta |
 | M23 | ano com quantidade de algarismos diferente de 4 | `O ano de fabricação deve ter 4 algarismos, por exemplo 2008. Poderia, por favor, me informar o ano de fabricação?` | decisão do usuário, texto proposto |
 | M24 | coleta encerrada sem os dados obrigatórios ("não sei" ou 3 tentativas inválidas) | `Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?` | proposta |
+| M25 | mensagem com mais de 500 caracteres | `Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?` | decisão do usuário, texto proposto |
+
+## Entrada do usuário (segurança)
+
+Antes de qualquer etapa, inclusive a identificação:
+
+1. **Limpeza.** Remova os caracteres de controle e os invisíveis de formatação, como escape ANSI, BOM e inversão de direção do texto. O TXT da sessão grava o texto já limpo.
+2. **Limite de tamanho.** Mais de 500 caracteres, contados depois da limpeza: M25, sem chamar a LLM. Com pergunta pendente, conta como tentativa inválida (ver "Tentativas inválidas").
+3. **Mascaramento antes da LLM.** O texto que vai para a LLM troca:
+   - o nome cadastrado, completo ou em partes com 3 letras ou mais, por `[NOME]`;
+   - qualquer telefone, inclusive com +55, por `[TELEFONE]`;
+   - CPF por `[CPF]`;
+   - CNPJ por `[CNPJ]`;
+   - e-mail por `[EMAIL]`.
+   
+   Ano, cilindrada, válvulas e códigos de motor nunca são mascarados. O TXT da sessão, que não é versionado, guarda o texto sem máscara.
+
+A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa de injeção de prompt só consegue confundir a interpretação da própria mensagem, e o que ela extrair ainda passa pela conferência contra o texto do usuário.
 
 ## Como montar os textos
 

@@ -96,7 +96,7 @@ O servidor MCP `fipex` ajuda a **interpretar e confirmar** o que o usuário info
 
 ## Onde aprofundar
 
-- `references/fluxo-e-mensagens.md`: catálogo de mensagens (M1 a M24), tentativas inválidas, reaproveitamento depois de um veículo concluído, montagem dos textos variáveis, separação de fabricante e modelo, regra de compatibilidade de motor, regras de identificação, ano, listas e casos-limite (inclusive a regra P17).
+- `references/fluxo-e-mensagens.md`: catálogo de mensagens (M1 a M25), entrada do usuário (limpeza, limite de 500 caracteres e mascaramento antes da LLM), tentativas inválidas, reaproveitamento depois de um veículo concluído, montagem dos textos variáveis, separação de fabricante e modelo, regra de compatibilidade de motor, regras de identificação, ano, listas e casos-limite (inclusive a regra P17).
 - `references/api-por-etapa.md`: endpoint por etapa, campos usados, alerta → ação e um exemplo trabalhado (March 2015).
 - `references/registro-sessao.md`: formato do TXT da sessão do chatbot.
 - No repositório: `docs/api.md` (contrato completo da API), `docs/dados.md` (normalização e problemas da base), `docs/pendencias.md` (decisões em aberto) e `Documentacao/requisito/requisito_preliminar_chatbot.txt` (requisito).

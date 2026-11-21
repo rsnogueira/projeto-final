@@ -40,6 +40,7 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M22": "Desculpe, não consegui concluir a consulta por uma falha técnica. Poderia tentar novamente em instantes?",
     "M23": "O ano de fabricação deve ter 4 algarismos, por exemplo 2008. Poderia, por favor, me informar o ano de fabricação?",
     "M24": "Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?",
+    "M25": "Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?",
 }
 
 

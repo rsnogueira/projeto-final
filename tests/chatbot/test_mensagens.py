@@ -10,7 +10,7 @@ REFERENCIA = (Path(__file__).resolve().parents[2] / ".claude" / "skills" / "anal
 
 
 def test_catalogo_igual_ao_da_skill():
-    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 25)]
+    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 26)]
     texto = REFERENCIA.read_text(encoding="utf-8")
     ausentes = {codigo: msg for codigo, msg in MENSAGENS.items() if msg not in texto}
     assert not ausentes, f"mensagens do chatbot que não estão na skill: {ausentes}"
