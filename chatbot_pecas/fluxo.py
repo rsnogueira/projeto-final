@@ -28,6 +28,7 @@ FORNECEDOR = "RIOSULENSE"
 ALERTAS_NAO_ENCONTRADO = ("MODELO_NAO_ENCONTRADO", "ANO_FORA_DO_INTERVALO", "COMBUSTIVEL_NAO_ENCONTRADO",
                           "FABRICANTE_NAO_ENCONTRADO", "FABRICANTE_SEM_VEICULOS")
 LIMITE_TENTATIVAS = 3
+LIMITE_MENSAGEM = 500  # caracteres, depois da limpeza; acima disso, M25 sem chamar a LLM
 ESTADOS_DE_LISTA = ("ESCOLHA_VEICULO", "ESCOLHA_MOTOR", "ESCOLHA_COMBUSTIVEL")
 
 
@@ -176,13 +177,13 @@ class Conversa:
         self.estado, self._pendente, self._tentativas = estado, mensagem, 0
         return [mensagem]
 
-    def _invalida(self) -> list[str]:
-        """Mensagem que não responde à pergunta pendente: repete a pergunta; na 3ª seguida, encerra o pedido."""
+    def _invalida(self, resposta: str | None = None) -> list[str]:
+        """Mensagem que não responde à pergunta pendente: repete a pergunta (ou `resposta`); na 3ª seguida, encerra."""
         self._tentativas += 1
         if self._tentativas >= LIMITE_TENTATIVAS:
             return self._desistir()
         assert self._pendente is not None
-        return [self._pendente]
+        return [resposta or self._pendente]
 
     def _rotulo_busca(self) -> str:
         consulta = (self._busca or {}).get("consulta") or {}
@@ -207,6 +208,10 @@ class Conversa:
     # --- estados ------------------------------------------------------------------------------------------------
 
     def _processar(self, texto: str) -> list[str]:
+        if len(texto) > LIMITE_MENSAGEM:
+            if self.estado == "COLETA" or self.estado in ESTADOS_DE_LISTA:
+                return self._invalida(MENSAGENS["M25"])
+            return [MENSAGENS["M25"]]
         if self.estado == "IDENTIFICACAO":
             return self._identificar(texto)
         if self.estado in ESTADOS_DE_LISTA:
