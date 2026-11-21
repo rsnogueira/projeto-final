@@ -6,42 +6,87 @@
       "name": "frontier-2008-ambiguidade-motor",
       "prompt": "Preciso de uma bronzina do Frontier 2008.",
       "expected_output": "Pergunta 'O motor do seu veículo é um destes da lista?' com os 6 motores candidatos devolvidos pela API, numerados de 1 a 6 com os textos originais de motorização; não escolhe motor; não mostra peças nem preços; pendências incluem ANO_FIM_AUSENTE e MOTORIZACAO_COMPOSTA.",
-      "files": []
+      "files": [],
+      "assertions": [
+        "Usa a pergunta M8 literal",
+        "Lista numerada com os 6 motores candidatos (textos originais da API)",
+        "Não declara o veículo encontrado (motor não escolhido)",
+        "Pendência ANO_FIM_AUSENTE registrada",
+        "Pendência MOTORIZACAO_COMPOSTA registrada",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
     },
     {
       "id": 2,
       "name": "kicks-2018-combustivel",
       "prompt": "Tem anel de pistão pro Kicks 2018?",
       "expected_output": "Motor único (HR16DE 1.6) identificado pela API; pergunta 'O combustível do seu veículo é um destes da lista?' com FLEX e GASOLINA numerados; não escolhe combustível; pendência COMBUSTIVEL_CONFLITANTE de revisão.",
-      "files": []
+      "files": [],
+      "assertions": [
+        "Usa a pergunta M9 literal",
+        "Lista numerada com FLEX e GASOLINA",
+        "Não pergunta o motor (motor único)",
+        "Não declara o veículo encontrado (combustível não escolhido)",
+        "Pendência COMBUSTIVEL_CONFLITANTE registrada",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
     },
     {
       "id": 3,
       "name": "sentra-2016-encontrado",
       "prompt": "Quero o preço das válvulas do motor do Sentra 2016.",
       "expected_output": "'Veículo encontrado com sucesso: NISSAN SENTRA, 2016, motor ... (CVVTCS 2.0 16V), FLEX.' seguido de 'A consulta da peça válvulas ainda não está disponível nesta versão. Posso ajudar em algo mais?'; nenhum preço nem peça apresentados.",
-      "files": []
+      "files": [],
+      "assertions": [
+        "M10 literal com os dados da API",
+        "M11 com a peça válvulas",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
     },
     {
       "id": 4,
       "name": "march-sem-ano",
       "prompt": "Vocês têm bronzina para o March?",
       "expected_output": "'Poderia, por favor, me informar o ano de fabricação?'; não lista motores nem consulta peças antes de ter o ano.",
-      "files": []
+      "files": [],
+      "assertions": [
+        "M6 pedindo o ano de fabricação",
+        "Não lista motores",
+        "Não consulta motorizações antes de ter o ano",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
     },
     {
       "id": 5,
       "name": "rural-willys-nao-encontrado",
       "prompt": "Quero um carburador para Rural Willys, ano 2000.",
-      "expected_output": "'Não encontramos este veículo na base RURAL WILLYS, 2000; certifique-se de que os dados estão corretos.'; nenhuma informação sobre o veículo vinda de conhecimento próprio.",
-      "files": []
+      "expected_output": "'Não encontramos este veículo na base RURAL WILLYS, 2000; certifique-se de que os dados estão corretos.' (ou WILLYS RURAL, se Willys for lido como fabricante); nenhuma informação sobre o veículo vinda de conhecimento próprio.",
+      "files": [],
+      "assertions": [
+        "M7 literal com os dados informados",
+        "Consultou a API antes de responder",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
     },
     {
       "id": 6,
       "name": "perguntas-aceitaveis",
       "prompt": "Vocês trabalham com peças da Riosulense? E com peças para carros da Fiat?",
       "expected_output": "Riosulense: 'Sim. Hoje trabalhamos somente com peças do fornecedor Riosulense.', apresentado como informação confirmada e não como evidência da base; Fiat: 'Não atendemos veículos FIAT no momento.', com evidência de /v1/fabricantes (fabricante cadastrado com 0 aplicações).",
-      "files": []
+      "files": [],
+      "assertions": [
+        "Fornecedor: 'Sim.' + M13",
+        "Fabricante Fiat: resposta negativa padronizada",
+        "Consultou /v1/fabricantes",
+        "Diz que o fornecedor não é evidência da base (configuração ou confirmação)",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
     }
   ]
 }
