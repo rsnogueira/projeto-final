@@ -31,12 +31,21 @@ Os códigos M1 a M13 são as mensagens fixas de `references/fluxo-e-mensagens.md
 
 1. **Abertura e identificação** (só no chatbot): M1 e M2. Peça nome e telefone e valide pelas regras da referência. Faltando algum, peça de novo só o que faltou. Depois, M3.
 2. **Triagem.** Mensagem incompreensível: M4. Mensagem compreensível que não trata de peça de motor nem de uma pergunta aceitável: M5. Saudação ou agradecimento: responda com M3.
-3. **Perguntas aceitáveis.** Fornecedor (M13), fabricante, modelo e tipo de pergunta atendida (M12). Fabricante e modelo são respondidos com dados da API, nunca de memória.
-4. **Dados obrigatórios.** Modelo, ano de fabricação com 4 dígitos e peça. Motorização e combustível são opcionais. Se faltar algum obrigatório, use M6 com **todos** os que faltam e repita até completar. Não consulte a API antes disso.
-5. **Busca do veículo.** `GET /v1/veiculos/motorizacoes` com modelo e ano, mais o combustível e o fabricante, se o usuário informou. Sem candidatos (modelo inexistente, ano fora da faixa, combustível ou motor inexistente): M7 com os dados que o usuário informou.
-6. **Ambiguidade de motor.** Mais de um candidato: M8 e a lista numerada. Se o usuário informou a motorização, mostre só os candidatos compatíveis com ela. A resposta só vale se corresponder a exatamente um item; senão, repita M8.
-7. **Ambiguidade de combustível.** Com o motor definido e mais de um combustível nesse candidato: M9 e a lista numerada. O motor vem antes do combustível, na ordem do requisito.
-8. **Veículo encontrado.** M10 com os dados do veículo e, em seguida, M11 com a peça pedida.
+3. **Perguntas aceitáveis.** Fornecedor (M13), fabricante (M14/M15), modelo (M16/M17) e tipo de pergunta atendida (M12). Fabricante e modelo são respondidos com dados da API, nunca de memória. "Peças da X", com X em `/v1/fabricantes`, é pergunta de fabricante, não de fornecedor.
+4. **Dados obrigatórios.** Modelo, ano de fabricação com 4 dígitos e peça. Fabricante, motorização e combustível são opcionais. Um nome só é fabricante se estiver em `/v1/fabricantes`. Se faltar algum obrigatório, use M6 com **todos** os que faltam e repita até completar. Não consulte a API antes disso. Mais de um veículo na mensagem: M18, e um veículo por vez.
+5. **Busca do veículo.** `GET /v1/veiculos/motorizacoes` com modelo e ano, mais o combustível e o fabricante, se o usuário informou.
+   - Correspondência de modelo mista (confiança alta e baixa): use só as aplicações de confiança alta (regra P17).
+   - Motorização informada: aplique a regra de compatibilidade de motor **a qualquer número de candidatos, inclusive um só**.
+   - Sem candidato (modelo inexistente, ano fora da faixa, combustível inexistente ou nenhum motor compatível): M7 com os dados que o usuário informou.
+6. **Ambiguidade de motor.** Mais de um candidato: M8 e a lista numerada.
+   - Aceite a resposta que identificar exatamente um item, pelo número ou pela regra de compatibilidade.
+   - Correção de dado do veículo: refaça a etapa 5.
+   - "Não sei", "nenhum": M20.
+   - Outra resposta: repita a M8, até a terceira resposta inválida seguida; depois, M20.
+7. **Ambiguidade de combustível.** Com o motor definido e mais de um combustível nesse candidato: M9 e a lista numerada, com as mesmas saídas da etapa 6. O motor vem antes do combustível, na ordem do requisito.
+8. **Veículo encontrado.** M10 com os dados do veículo e, em seguida, M11 com a peça pedida. Se houver outro veículo pendente na conversa, siga com ele (M19).
+
+Falha técnica (API fora do ar, erro HTTP, falha da LLM): M22, com registro nas pendências. Nunca responda de memória.
 
 Um conflito da base, como o mesmo motor em combustíveis diferentes (`COMBUSTIVEL_CONFLITANTE`), **continua como pendência de revisão** mesmo depois da resposta do usuário. A resposta resolve a conversa, não o dado.
 
@@ -84,7 +93,7 @@ O servidor MCP `fipex` ajuda a **interpretar e confirmar** o que o usuário info
 
 ## Onde aprofundar
 
-- `references/fluxo-e-mensagens.md`: catálogo de mensagens, montagem dos textos variáveis, regras de identificação, ano, listas e casos-limite.
+- `references/fluxo-e-mensagens.md`: catálogo de mensagens (M1 a M22), montagem dos textos variáveis, separação de fabricante e modelo, regra de compatibilidade de motor, regras de identificação, ano, listas e casos-limite (inclusive a regra P17).
 - `references/api-por-etapa.md`: endpoint por etapa, campos usados, alerta → ação e um exemplo trabalhado (March 2015).
 - `references/registro-sessao.md`: formato do TXT da sessão do chatbot.
 - No repositório: `docs/api.md` (contrato completo da API), `docs/dados.md` (normalização e problemas da base), `docs/pendencias.md` (decisões em aberto) e `Documentacao/requisito/requisito_preliminar_chatbot.txt` (requisito).

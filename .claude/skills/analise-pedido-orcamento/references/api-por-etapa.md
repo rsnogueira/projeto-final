@@ -18,7 +18,7 @@ Cada valor da base vem rastreado: `original`, `normalizado` (`null` quando ausen
 |---|---|---|
 | Busca do veículo (5) | `GET /v1/veiculos/motorizacoes?modelo={modelo}&ano={ano}`, mais `&combustivel=` e `&fabricante=` quando informados | `dados.identificado`, `dados.candidatos[]`, `dados.atributos_distintivos`, `dados.aplicacoes[]`, `alertas`, `revisao_humana`, `consulta` |
 | Motor (6) e combustível (7) | nenhuma nova: use `candidatos[]` da busca | `chave_motor`, `motor` (`codigos`, `cilindrada_l`, `valvulas`, `cilindros`, `comando`), `motorizacoes_originais[]`, `combustiveis[]`, `codigos_aplicacao[]` |
-| Combustíveis do veículo (opcional) | `GET /v1/veiculos/combustiveis?modelo=&ano=` | `dados` (lista distinta, em maiúsculas); alerta `MULTIPLOS_COMBUSTIVEIS` |
+| Combustíveis do veículo (dispensável na v2) | `GET /v1/veiculos/combustiveis?modelo=&ano=` | `dados` (lista distinta, em maiúsculas); alerta `MULTIPLOS_COMBUSTIVEIS` |
 | Fabricante (3) | `GET /v1/fabricantes` | `dados[].codigo_fabricante`, `dados[].descricao.normalizado`, `dados[].quantidade_aplicacoes` |
 | Modelo (3) | `GET /v1/veiculos?modelo={modelo}` | `total`, `dados[].descricao`, `dados[].correspondencia` (`tipo`, `confianca`) |
 | Estado da API | `GET /v1/saude` | `somente_leitura`, SHA-256 |
@@ -27,15 +27,21 @@ Cada valor da base vem rastreado: `original`, `normalizado` (`null` quando ausen
 
 ## Como decidir com a resposta da busca
 
-- **`candidatos` vazio:** veículo não encontrado (M7). O alerta diz o motivo, e o `contexto` traz o que existe (`modelos_disponiveis`, `faixas_disponiveis`, `combustiveis_disponiveis`). Registre-o como pendência informativa; não mostre essas listas na M7.
-- **Mais de um candidato** (`identificado: false`): M8 com a lista. Se o usuário já informou a motorização, compare com o `motor` de cada candidato: cilindrada, válvulas, código.
-  - Exatamente um compatível: siga com ele.
-  - Vários compatíveis: mostre só esses na lista.
-  - Nenhum compatível: M7 com a motorização informada.
-  - A API não filtra por motor nesta rota. O alerta `MOTOR_NAO_ENCONTRADO` só aparece nas rotas de peças, com `chave_motor`.
-- **Um candidato** (`identificado: true`): o motor está definido.
-- **Combustível:** decida pela lista `combustiveis` do candidato escolhido. Com mais de um, M9. O alerta `MULTIPLOS_COMBUSTIVEIS` só aparece em `/v1/veiculos/combustiveis`, por isso não espere por ele aqui.
-- **Combustível informado pelo usuário** vai no filtro `combustivel`. Inexistente para o veículo: `COMBUSTIVEL_NAO_ENCONTRADO`, e a resposta é M7.
+Siga esta ordem:
+
+1. **`candidatos` vazio:** veículo não encontrado (M7).
+   - O alerta diz o motivo, e o `contexto` traz o que existe (`modelos_disponiveis`, `faixas_disponiveis`, `combustiveis_disponiveis`).
+   - Registre-o como pendência informativa e não mostre essas listas na M7.
+2. **Correspondência mista de modelo** (`CORRESPONDENCIA_PARCIAL_MODELO` com aplicações de confiança alta e baixa): aplique a regra P17 de `fluxo-e-mensagens.md` (caso-limite 4) antes de olhar os candidatos.
+3. **Motorização informada pelo usuário:** aplique a regra de compatibilidade de `fluxo-e-mensagens.md` aos candidatos, **seja qual for o número deles, inclusive um só**:
+   - nenhum compatível: M7 com a motorização informada;
+   - um: siga com ele;
+   - vários: são esses os que vão para a M8.
+   - A rota não filtra por motor. O alerta `MOTOR_NAO_ENCONTRADO` só aparece nas rotas de peças, com `chave_motor`, por isso não espere por ele aqui.
+4. **Mais de um candidato restante:** M8 com a lista. **Um só:** o motor está definido.
+5. **Combustível:** decida pela lista `combustiveis` do candidato escolhido (ou pelas aplicações mantidas, se a regra P17 tirou alguma). Com mais de um, M9.
+   - O alerta `MULTIPLOS_COMBUSTIVEIS` só aparece em `/v1/veiculos/combustiveis`. A v2 não precisa dessa rota; se ela for usada, a M9 continua vindo depois do motor.
+6. **Combustível informado pelo usuário** vai no filtro `combustivel`. Inexistente para o veículo: `COMBUSTIVEL_NAO_ENCONTRADO`, e a resposta é M7 com o combustível informado.
 
 ## Alerta → ação
 
@@ -47,7 +53,7 @@ Cada valor da base vem rastreado: `original`, `normalizado` (`null` quando ausen
 | `FABRICANTE_NAO_ENCONTRADO`, `FABRICANTE_SEM_VEICULOS` | atenção | M7 com o fabricante informado | informativa |
 | `MOTOR_NAO_IDENTIFICADO` | atenção | M8 | ambiguidade e escolha do usuário |
 | `COMBUSTIVEL_CONFLITANTE` | revisão | M9, se o candidato tiver mais de um combustível | **sim**, mesmo depois da resposta: o conflito é da base |
-| `CORRESPONDENCIA_PARCIAL_MODELO` | revisão | segue o fluxo; ver caso-limite 4 | **sim** |
+| `CORRESPONDENCIA_PARCIAL_MODELO` | revisão | regra P17 (caso-limite 4): havendo confiança alta, descarta as de baixa | **sim**, com as aplicações descartadas |
 | `ANO_FIM_AUSENTE`, `FAIXA_ANO_DIVERGENTE`, `FAIXA_ANO_NAO_INTERPRETADA` | revisão | nada muda | **sim** |
 | `MOTORIZACAO_SEM_CODIGO`, `MOTORIZACAO_COMPOSTA`, `MOTORIZACAO_NAO_INTERPRETADA` | revisão | o item aparece na lista com o texto original | **sim** |
 | `DADO_AUSENTE`, `REFERENCIA_INEXISTENTE` | revisão | nada muda | **sim** |

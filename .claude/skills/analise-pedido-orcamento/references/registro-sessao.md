@@ -32,12 +32,15 @@ No fim da sessão, inclusive quando ela é interrompida, o código acrescenta a 
 ```
 === Pendências da sessão ===
 [REVISÃO] <CÓDIGO_DO_ALERTA>: <mensagem> | <tabela> <chave> <coluna> = <valor original>
-[AMBIGUIDADE] <o que era ambíguo>; escolha do usuário: <escolha>
+[AMBIGUIDADE] <o que era ambíguo>; escolha do usuário: <escolha> (ou: não resolvida)
 [DADO AUSENTE] <dado> | <evidência>
 [PEÇA NÃO CONSULTADA] <peça>: consulta de peças fora da v2
 [INFORMATIVA] <ex.: veículo fora da base, faixas disponíveis>
 [FIPE] <divergência entre FIPE e base, se houver>
+[FALHA] <falha técnica: chamada, código HTTP ou erro da LLM>
 ```
+
+- No `[REVISÃO]` de `CORRESPONDENCIA_PARCIAL_MODELO` com a regra P17, liste as aplicações descartadas.
 
 Sem nenhuma pendência, a seção traz uma única linha: `Nenhuma pendência.`.
 

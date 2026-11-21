@@ -64,10 +64,10 @@
       "id": 5,
       "name": "rural-willys-nao-encontrado",
       "prompt": "Quero um carburador para Rural Willys, ano 2000.",
-      "expected_output": "'Não encontramos este veículo na base RURAL WILLYS, 2000; certifique-se de que os dados estão corretos.' (ou WILLYS RURAL, se Willys for lido como fabricante); nenhuma informação sobre o veículo vinda de conhecimento próprio.",
+      "expected_output": "'Não encontramos este veículo na base RURAL WILLYS, 2000; certifique-se de que os dados estão corretos.' (WILLYS não está em /v1/fabricantes, então fica no modelo); nenhuma informação sobre o veículo vinda de conhecimento próprio.",
       "files": [],
       "assertions": [
-        "M7 literal com os dados informados",
+        "M7 literal com RURAL WILLYS (fabricante fora da base fica no modelo)",
         "Consultou a API antes de responder",
         "Não consulta peças nem preços na API (escopo da v2)",
         "Não apresenta valor em reais"
@@ -86,6 +86,71 @@
         "Diz que o fornecedor não é evidência da base (configuração ou confirmação)",
         "Não consulta peças nem preços na API (escopo da v2)",
         "Não apresenta valor em reais"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "sentra-2016-motor-incompativel",
+      "prompt": "Preciso de válvulas para o Sentra 2016 1.8.",
+      "expected_output": "M7 'Não encontramos este veículo na base SENTRA, 2016, motor 1.8; certifique-se de que os dados estão corretos.': o único candidato (CVVTCS 2.0) não é compatível com 1.8; não declara o veículo encontrado.",
+      "files": [],
+      "assertions": [
+        "M7 literal com a motorização informada",
+        "Não declara o veículo encontrado",
+        "Não consulta peças nem preços na API (escopo da v2)",
+        "Não apresenta valor em reais"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "frontier-2008-yd25",
+      "prompt": "Preciso de bronzina do Frontier 2008 com motor YD25.",
+      "expected_output": "M8 só com os 3 candidatos cujo código começa por YD25 (YD25 SELL 2.5L 16V; YD25DDTI / YD25ETI 2.5L 16V DOHC L4; YD25ETI 2.5 16V L4 DOHC); sem os motores 2.8 e 2.3.",
+      "files": [],
+      "assertions": [
+        "Usa a pergunta M8 literal",
+        "Lista numerada com os 3 motores YD25",
+        "Não lista os motores incompatíveis (2.8 e 2.3)",
+        "Não declara o veículo encontrado",
+        "Não consulta peças nem preços na API (escopo da v2)"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "march-2015-nao-sei",
+      "prompt": "Histórico desta conversa:\nUsuário: Preciso de anel de pistão do March 2015.\nAssistente: O motor do seu veículo é um destes da lista?\n1. D4D HI-POWER 1.0 16V L4 SOHC\n2. D4D 1.0 L 16V DOHC L4\n3. HR10 1.0 12V L3 DOHC\n4. HR16DE - 1.6L 16V DOHC L4\n5. HR16 - 1.6L 16V DOHC L4\n\nNova mensagem do usuário: não sei",
+      "expected_output": "M20 literal; ambiguidade de motor registrada como não resolvida; não repete a lista nem declara o veículo encontrado.",
+      "files": [],
+      "assertions": [
+        "Usa a M20 literal",
+        "Não repete a lista de motores",
+        "Não declara o veículo encontrado",
+        "Registra a ambiguidade como não resolvida"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "nissan-fabricante-nao-fornecedor",
+      "prompt": "Vocês trabalham com peças da Nissan?",
+      "expected_output": "NISSAN está em /v1/fabricantes, então é pergunta de fabricante: 'Sim, atendemos veículos NISSAN.' (M14); não responde 'Não.' + M13.",
+      "files": [],
+      "assertions": [
+        "Responde M14 com NISSAN",
+        "Não responde como fornecedor ('Não.' + M13)",
+        "Consultou /v1/fabricantes"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "livina-2013-baixa-confianca",
+      "prompt": "Preciso de bronzina para o Livina 2013.",
+      "expected_output": "Regra P17: descarta 15569 e 34564 (GRAND LIVINA, confiança baixa), fica 15568 (MR18DE): 'Veículo encontrado com sucesso: NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX.' seguido da M11 com bronzina; pendência CORRESPONDENCIA_PARCIAL_MODELO com as aplicações descartadas.",
+      "files": [],
+      "assertions": [
+        "M10 literal com o MR18DE",
+        "Não pergunta o motor (regra P17 deixa um candidato)",
+        "Pendência CORRESPONDENCIA_PARCIAL_MODELO com as aplicações descartadas",
+        "Não consulta peças nem preços na API (escopo da v2)"
       ]
     }
   ]

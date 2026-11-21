@@ -4,13 +4,13 @@ Detalhe das etapas do `SKILL.md`: os textos fixos, como montar as partes variáv
 
 ## Catálogo de mensagens
 
-Use os textos **exatamente** como estão abaixo. As partes entre chaves são preenchidas conforme "Como montar os textos". O que vem do requisito teve só a ortografia corrigida; os textos propostos foram aprovados no plano da skill e podem ser revistos pelo usuário.
+Use os textos **exatamente** como estão abaixo. As partes entre chaves são preenchidas conforme "Como montar os textos". O que vem do requisito teve só a ortografia corrigida; os textos propostos foram aprovados no plano da skill e podem ser revistos pelo usuário. Toda resposta fixa do chatbot está neste catálogo. Se faltar uma, ela entra aqui (e no teste) antes de ser usada.
 
 | Id | Quando | Texto | Origem |
 |---|---|---|---|
 | M1 | início da sessão do chatbot | `Olá! Sou o assistente virtual de peças de motor automotivo.` | proposta (o requisito pede uma boas-vindas sem fixar o texto) |
 | M2 | logo após M1 | `Para começar, por favor, informe seu nome e telefone.` | proposta |
-| M3 | após a identificação, ou após uma saudação | `Como posso ajudar?` | proposta |
+| M3 | após a identificação, após uma saudação ou ao encerrar um pedido | `Como posso ajudar?` | proposta |
 | M4 | mensagem incompreensível | `Desculpe, não compreendi. Poderia reformular a pergunta?` | requisito |
 | M5 | assunto fora de peças de motor | `Desculpe. Sou um assistente especializado em informações sobre peças de motor automotivo.` | requisito |
 | M6 | falta dado obrigatório | `Poderia, por favor, me informar {dados faltantes}?` | requisito, ortografia corrigida |
@@ -20,20 +20,36 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M10 | veículo identificado | `Veículo encontrado com sucesso: {dados do veículo}.` | requisito |
 | M11 | logo após M10 (v2) | `A consulta da peça {peça} ainda não está disponível nesta versão. Posso ajudar em algo mais?` | decisão do usuário, texto proposto |
 | M12 | "que tipo de pergunta você atende?" | `Atendo exclusivamente consultas sobre peças de motor automotivo.` | proposta |
-| M13 | pergunta sobre fornecedor | `Hoje trabalhamos somente com peças do fornecedor Riosulense.` | proposta (fato confirmado pelo usuário, não evidência da base) |
+| M13 | pergunta sobre fornecedor, depois de `Sim. ` ou `Não. ` | `Hoje trabalhamos somente com peças do fornecedor Riosulense.` | proposta (fato confirmado pelo usuário, não evidência da base) |
+| M14 | fabricante com veículos na base | `Sim, atendemos veículos {FABRICANTE}.` | proposta |
+| M15 | fabricante sem veículos ou fora da base | `Não atendemos veículos {FABRICANTE} no momento.` | proposta |
+| M16 | modelo presente na base | `Sim, o modelo {MODELO} consta na nossa base.` | proposta |
+| M17 | modelo fora da base | `Não encontramos o modelo {MODELO} na nossa base.` | proposta |
+| M18 | mais de um veículo na mesma mensagem | `Recebi pedidos para mais de um veículo. Por qual deles começamos?` | proposta |
+| M19 | ao passar para o veículo seguinte | `Vamos agora ao próximo veículo: {dados do veículo}.` | proposta |
+| M20 | o usuário não sabe responder à M8 ou à M9, ou esgotou as tentativas | `Sem essa informação não consigo identificar o veículo com segurança. Se souber outro dado do motor, como a cilindrada ou o código, me informe. Posso ajudar em algo mais?` | proposta |
+| M21 | telefone inválido | `O telefone precisa ter DDD e número, com 10 ou 11 dígitos. Poderia, por favor, me informar o seu telefone?` | proposta |
+| M22 | falha técnica (API fora do ar, erro HTTP, falha da LLM) | `Desculpe, não consegui concluir a consulta por uma falha técnica. Poderia tentar novamente em instantes?` | proposta |
 
 ## Como montar os textos
 
 - **`{dados faltantes}` (M6):** cada dado leva o artigo: `o modelo do veículo`, `o ano de fabricação`, `a peça desejada`. Vários se juntam com vírgula e "e". Exemplo: `Poderia, por favor, me informar o modelo do veículo e o ano de fabricação?`. Na identificação: `o seu nome`, `o seu telefone`.
-- **`{dados do veículo}` (M7):** o que o usuário informou, como a API ecoa em `consulta` (`normalizado`): modelo, ano e, se informados, combustível e motorização, separados por vírgula. Exemplo: `Não encontramos este veículo na base TROLLER T4, 2010; certifique-se de que os dados estão corretos.`
-- **`{dados do veículo}` (M10):** `{FABRICANTE} {MODELO}, {ano}, motor {motorização}, {combustível}`.
-  - `FABRICANTE`: `fabricante.normalizado` das aplicações do candidato.
-  - `MODELO`: `consulta.modelo.normalizado`.
-  - `motorização`: `motorizacoes_originais[0].original` do candidato escolhido.
-  - `combustível`: o único combustível do candidato, ou o escolhido em M9.
-  - Exemplo em `api-por-etapa.md`.
+- **`{dados do veículo}`:** a M7, a M10 e a M19 usam a **mesma ordem**: `{FABRICANTE} {MODELO}, {ano}[, motor {motorização}][, {combustível}]`. Os colchetes marcam partes que só entram quando há valor. A origem de cada campo muda conforme a mensagem:
+
+  | Campo | M7 e M19 (o que o usuário informou) | M10 (o que a API devolveu) |
+  |---|---|---|
+  | `FABRICANTE` | `consulta.fabricante.normalizado`, só se o usuário informou o fabricante (ver "Fabricante e modelo") | `fabricante.normalizado` das aplicações do candidato |
+  | `MODELO` | `consulta.modelo.normalizado` | `consulta.modelo.normalizado`. Com correspondência só de confiança baixa, a descrição normalizada da aplicação (ver "Casos-limite") |
+  | `ano` | `consulta.ano.normalizado` | `consulta.ano.normalizado` |
+  | `motorização` | o que o usuário informou, em maiúsculas (a rota não ecoa a motorização) | `motorizacoes_originais[].original` do candidato escolhido, da primeira aplicação mantida |
+  | `combustível` | `consulta.combustivel.normalizado`, se informado | o único combustível do candidato, ou o escolhido em M9 |
+
+  Exemplos:
+  - M7: `Não encontramos este veículo na base TROLLER T4, 2010; certifique-se de que os dados estão corretos.`
+  - M7 com motorização informada: `Não encontramos este veículo na base MARCH, 2015, motor 2.0; certifique-se de que os dados estão corretos.`
+  - M10: em `api-por-etapa.md`.
 - **`{peça}` (M11):** a peça como o usuário escreveu, em minúsculas. Vários itens se juntam com vírgula e "e".
-- **Listas (M8, M9):** uma linha por item, numerada a partir de 1, logo abaixo da pergunta:
+- **Listas (M8, M9, M18):** uma linha por item, numerada a partir de 1, logo abaixo da pergunta:
   ```
   O motor do seu veículo é um destes da lista?
   1. D4D HI-POWER 1.0 16V L4 SOHC
@@ -41,13 +57,14 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
   ```
   - Motores: na ordem de `candidatos`, com o texto de `motorizacoes_originais[0].original`.
   - Combustíveis: na ordem de `candidatos[].combustiveis`.
+  - Veículos (M18): na ordem em que aparecem na mensagem, com os dados que o usuário informou.
   - Guarde a `chave_motor` de cada número para entender a resposta.
 
 ## Identificação (etapa 1, só no chatbot)
 
 - **Nome:** qualquer texto não vazio que não seja só número.
 - **Telefone:** depois de remover tudo o que não é dígito, deve sobrar **10 ou 11 dígitos** (DDD e número).
-- Faltando algum dos dois, ou se o telefone for inválido, peça de novo só o que faltou: `Poderia, por favor, me informar o seu telefone?`.
+- Faltando algum dos dois, peça de novo só o que faltou: `Poderia, por favor, me informar o seu telefone?`. Se o telefone for inválido, use a M21.
 - Esta etapa é tratada pelo código, sem LLM e sem FIPE. Nome e telefone ficam só no TXT da sessão.
 
 ## Triagem (etapa 2)
@@ -63,39 +80,73 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 
 Responda cada pergunta da mensagem, na ordem em que aparece.
 
+- **Fornecedor ou fabricante?** Decida antes de responder. "Peças da Nissan" pode ser qualquer um dos dois.
+  - "Carros", "veículos" ou "modelos da X": fabricante.
+  - "Peças da X" ou "trabalham com X": se X estiver em `GET /v1/fabricantes` (`descricao.normalizado`), é fabricante; senão, fornecedor.
 - **Fornecedor.**
   - Riosulense: `Sim. ` seguido de M13.
   - Outro fornecedor: `Não. ` seguido de M13.
   - A informação vem da configuração do chatbot, confirmada pelo usuário. A base não tem coluna de fornecedor. No uso direto, diga isso em "Evidências".
-- **Fabricante.** `GET /v1/fabricantes`. Procure o fabricante em `descricao.normalizado`.
-  - `quantidade_aplicacoes` > 0: `Sim, atendemos veículos {FABRICANTE}.`.
-  - `quantidade_aplicacoes` = 0 (`FABRICANTE_SEM_VEICULOS`): `Não atendemos veículos {FABRICANTE} no momento.`. O fabricante está cadastrado, mas sem veículos, então não há peças para ele.
-  - Fora da lista: a mesma resposta negativa, com o nome como o usuário escreveu.
+- **Fabricante.** `GET /v1/fabricantes`.
+  - `quantidade_aplicacoes` > 0: M14.
+  - `quantidade_aplicacoes` = 0 (`FABRICANTE_SEM_VEICULOS`) ou fora da lista: M15, com o nome normalizado. O fabricante cadastrado sem veículos não tem peças.
   - Evidência: `codigo_fabricante` e `quantidade_aplicacoes`.
 - **Modelo.** `GET /v1/veiculos?modelo={modelo}`.
-  - `total` > 0: `Sim, o modelo {MODELO} consta na nossa base.`.
-  - Sem resultado (`MODELO_NAO_ENCONTRADO`): `Não encontramos o modelo {MODELO} na nossa base.`.
-  - Correspondência de baixa confiança: ver "Casos-limite".
+  - Há aplicação com correspondência de confiança alta: M16.
+  - Só correspondências de confiança baixa: M16 com a descrição da aplicação no lugar do modelo, e pendência `CORRESPONDENCIA_PARCIAL_MODELO`.
+  - Sem resultado (`MODELO_NAO_ENCONTRADO`): M17.
 - **Tipo de pergunta:** M12.
 
 ## Dados obrigatórios (etapa 4)
 
 - Obrigatórios: **modelo**, **ano de fabricação** e **peça**.
-- Opcionais: motorização e combustível. Quando informados, entram na busca.
-- O fabricante é opcional. Se informado, entra no filtro `fabricante`.
+- Opcionais: fabricante, motorização e combustível. Quando informados, entram na busca (`fabricante` e `combustivel` como filtros da API; a motorização pela regra de compatibilidade abaixo).
 - O ano precisa ter 4 dígitos ("2008"). Ano com 2 dígitos ("Frontier 08"), por extenso ou ambíguo conta como ausente: peça `o ano de fabricação`. Não suponha o século.
 - Dados já informados em mensagens anteriores da conversa continuam valendo. Não pergunte de novo.
 
+### Fabricante e modelo
+
+Trate um nome como fabricante **só quando ele estiver em `GET /v1/fabricantes`** (`descricao.normalizado`). Nesse caso, ele sai do modelo e vai no filtro `fabricante`. Qualquer outro nome fica como parte do modelo, na ordem em que o usuário escreveu. Não use conhecimento próprio para decidir que uma palavra é marca.
+
+- "Nissan Frontier 2008": fabricante NISSAN, modelo FRONTIER.
+- "Rural Willys, ano 2000": WILLYS não está na base, então o modelo é RURAL WILLYS, sem fabricante.
+
+## Compatibilidade de motor
+
+A mesma regra vale para a motorização informada no pedido (etapa 5) e para a resposta em texto à lista (etapa 6). Compare cada atributo informado com o `motor` do candidato:
+
+| Atributo informado | Exemplos | Casa quando |
+|---|---|---|
+| cilindrada | "1.8", "1,8", "1.8L", "2.0 litros" | o número, com ponto, é igual a `cilindrada_l` |
+| válvulas | "16V", "16 válvulas" | o número é igual a `valvulas` |
+| código | "HR16", "YD25ETI" | é igual a um item de `codigos`. Se **nenhum** candidato tiver código igual, vale o prefixo ("YD25" casa YD25ETI, YD25DDTI e "YD25 SELL") |
+| cilindros | "L4", "4 cilindros" | é igual a `cilindros` (4 cilindros = L4) |
+| comando | "DOHC", "SOHC" | é igual a `comando` |
+
+- Um candidato é compatível quando **todos** os atributos informados casam. Atributo `null` no candidato não casa.
+- Aplique a regra a **qualquer** número de candidatos, inclusive a um só (`identificado: true`):
+  - nenhum compatível: M7, com a motorização informada;
+  - um compatível: o motor está definido;
+  - vários: M8 só com os compatíveis.
+- Na resposta à lista, aceite também o número do item.
+
 ## Respostas às listas (etapas 6 e 7)
 
-- Aceite o número ("3") ou um texto que corresponda a **exatamente um** item ("HR10", "o de 12 válvulas").
-- Número fora da faixa, texto que corresponde a mais de um item ou a nenhum: repita a pergunta com a mesma lista.
-- Registre nas pendências a ambiguidade e a escolha do usuário.
+- **Resposta que identifica exatamente um item** (número ou texto pela regra de compatibilidade): siga com ele e registre a ambiguidade e a escolha nas pendências.
+- **Correção de dado do veículo** ("na verdade é 2010", "é o Versa"): atualize o dado e refaça a busca (etapa 5).
+- **"Não sei", "nenhum desses" ou equivalente:** M20. Registre a pendência `[AMBIGUIDADE]` como não resolvida. Se a resposta seguinte trouxer um atributo do motor, aplique a regra de compatibilidade à mesma lista; senão, trate como novo pedido.
+- **Outra resposta** (número fora da faixa, texto que casa com nenhum ou com vários itens): repita a pergunta com a mesma lista. Na **terceira** resposta inválida seguida, use M20.
 
 ## Casos-limite
 
-1. **Resposta à lista em texto ou fora da faixa** ("o 2.5", "YD25", "7"): só aceite quando corresponder a exatamente um item; senão repita M8 ou M9.
-2. **Motor ou combustível informado no pedido e inexistente para o veículo** (`MOTOR_NAO_ENCONTRADO`, `COMBUSTIVEL_NAO_ENCONTRADO`): é veículo não encontrado (M7) com os dados informados, inclusive o motor ou o combustível. Não descarte o filtro em silêncio para mostrar outros candidatos.
+1. **Resposta à lista em texto ou fora da faixa** ("o 2.5", "YD25", "7"): regra de compatibilidade. Se identificar um item, siga. Se casar com vários, repita a lista só com esses. Se não casar com nenhum, repita a lista inteira.
+2. **Motorização ou combustível informado no pedido e inexistente para o veículo:**
+   - motorização sem candidato compatível, inclusive quando a API devolve um candidato só: M7, com a motorização informada;
+   - combustível inexistente: a API devolve `COMBUSTIVEL_NAO_ENCONTRADO`, e a resposta é M7 com o combustível informado.
+   - Nunca descarte o dado informado em silêncio para mostrar outros candidatos.
 3. **Ano com 2 dígitos ou ambíguo:** peça o ano (M6). Nunca suponha o século.
-4. **Correspondência de modelo com baixa confiança** (`CORRESPONDENCIA_PARCIAL_MODELO`, por exemplo "livina" casando "GRAND LIVINA"): siga o fluxo, mas registre a pendência e não apresente o veículo como certo. Em M10, mostre o modelo da descrição da aplicação para o usuário perceber a diferença.
-5. **Mais de um veículo na mesma mensagem:** pergunte por qual começar e trate um veículo por vez. Várias peças para o mesmo veículo são coletadas juntas e aparecem juntas em M11.
+4. **Correspondência de modelo com baixa confiança** (`CORRESPONDENCIA_PARCIAL_MODELO`, por exemplo "livina" casando "GRAND LIVINA"). Decisão do usuário na pendência P17:
+   - **Se houver aplicações de confiança alta e de baixa:** use só as de alta. Tire dos candidatos as aplicações de baixa (`aplicacoes[].correspondencia.confianca`) e descarte o candidato que ficar sem aplicação. Refaça a lista de combustíveis pelas aplicações mantidas e decida o motor com o que sobrou. Registre a pendência `CORRESPONDENCIA_PARCIAL_MODELO` com as aplicações descartadas.
+   - **Se todas forem de baixa:** siga com elas, registre a pendência e, na M10, use como `MODELO` a descrição normalizada da aplicação do candidato escolhido.
+5. **Mais de um veículo na mesma mensagem:** M18 com a lista dos veículos. Trate um por vez. Ao terminar o primeiro (M11, M7 ou M20), siga com o próximo usando M19 e a etapa 5. Várias peças para o mesmo veículo são coletadas juntas e aparecem juntas em M11.
+6. **Falha técnica** (API fora do ar, erro HTTP, resposta inválida da LLM): M22. Registre a falha nas pendências. Não responda de memória.

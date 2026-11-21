@@ -29,6 +29,15 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M11": "A consulta da peça {peça} ainda não está disponível nesta versão. Posso ajudar em algo mais?",
     "M12": "Atendo exclusivamente consultas sobre peças de motor automotivo.",
     "M13": "Hoje trabalhamos somente com peças do fornecedor Riosulense.",
+    "M14": "Sim, atendemos veículos {FABRICANTE}.",
+    "M15": "Não atendemos veículos {FABRICANTE} no momento.",
+    "M16": "Sim, o modelo {MODELO} consta na nossa base.",
+    "M17": "Não encontramos o modelo {MODELO} na nossa base.",
+    "M18": "Recebi pedidos para mais de um veículo. Por qual deles começamos?",
+    "M19": "Vamos agora ao próximo veículo: {dados do veículo}.",
+    "M20": "Sem essa informação não consigo identificar o veículo com segurança. Se souber outro dado do motor, como a cilindrada ou o código, me informe. Posso ajudar em algo mais?",
+    "M21": "O telefone precisa ter DDD e número, com 10 ou 11 dígitos. Poderia, por favor, me informar o seu telefone?",
+    "M22": "Desculpe, não consegui concluir a consulta por uma falha técnica. Poderia tentar novamente em instantes?",
 }
 
 
@@ -82,7 +91,7 @@ def test_evals_json_valido():
     dados = json.loads((RAIZ_SKILL / "evals" / "evals.json").read_text(encoding="utf-8"))
     assert dados["skill_name"] == "analise-pedido-orcamento"
     evals = dados["evals"]
-    assert len(evals) == 6
-    assert len({e["id"] for e in evals}) == 6, "ids repetidos em evals.json"
+    assert len(evals) >= 6
+    assert len({e["id"] for e in evals}) == len(evals), "ids repetidos em evals.json"
     for e in evals:
         assert e["prompt"].strip() and e["expected_output"].strip(), f"eval {e['id']} sem prompt ou expected_output"
