@@ -7,7 +7,7 @@ from importlib.metadata import packages_distributions, version
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-LOCAIS = {"orcamento_pecas", "tests", "conftest"}
+LOCAIS = {"orcamento_pecas", "chatbot_pecas", "tests", "conftest"}
 
 
 def _normalizar(nome: str) -> str:
@@ -30,7 +30,7 @@ def _requisitos() -> dict[str, tuple[str, str]]:
 
 def _distribuicoes_importadas() -> set[str]:
     modulos: set[str] = set()
-    for pasta in ("orcamento_pecas", "tests"):
+    for pasta in ("orcamento_pecas", "chatbot_pecas", "tests"):
         for arquivo in (RAIZ / pasta).rglob("*.py"):
             for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
                 if isinstance(no, ast.Import):
