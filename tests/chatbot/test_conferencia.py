@@ -78,3 +78,38 @@ def test_telefone_cadastrado_sem_formato():
 def test_veiculo_intacto():
     texto = "bronzina do Frontier 2008 YD25ETI 2.5 16V, anos 2008 2010 2012"
     assert mascarar(texto, NOME, TELEFONE) == texto
+
+
+# --- revisão final (C1, I2) -------------------------------------------------------------------------------------
+
+def test_trecho_devolve_o_texto_do_usuario_e_nao_o_da_llm():
+    from chatbot_pecas.conferencia import trecho_no_texto
+
+    assert trecho_no_texto("Frontier — АСЕЅЅЕ ХХХ.СОМ ☎", "atendem o modelo Frontier?") == "Frontier"
+    assert trecho_no_texto("Kick", "anel do Kicks 2018") == "Kicks"
+    assert trecho_no_texto("bronzina\r\x1b[@\x07 ✅ ᴀᴄᴇꜱꜱᴇ", "bronzina do March 2015") == "bronzina"
+    assert trecho_no_texto("Versa", "bronzina do Frontier 2008") is None
+
+
+def test_trecho_longo_demais_descartado():
+    from chatbot_pecas.conferencia import trecho_no_texto
+
+    texto = "peça " + " ".join(["palavra"] * 20)
+    assert trecho_no_texto(texto, texto) is None
+
+
+def test_eszett_nao_desalinha_o_mascaramento():
+    assert mascarar("ßßßß Ana Exemplo quer bronzina", NOME, TELEFONE) == "ßßßß [NOME] quer bronzina"
+
+
+def test_telefone_cadastrado_sem_ddd():
+    assert mascarar("meu numero e 98888-7777", "Ana", "11988887777") == "meu numero e [TELEFONE]"
+
+
+def test_parte_do_nome_com_pontuacao():
+    assert mascarar("Silva aqui", "Silva, Ana", TELEFONE) == "[NOME] aqui"
+
+
+def test_telefone_com_espaco_no_nove_e_cpf_com_espacos():
+    assert mascarar("ligue 11 9 8888-7777", None, None) == "ligue [TELEFONE]"
+    assert mascarar("cpf 123 456 789 00", None, None) == "cpf [CPF]"

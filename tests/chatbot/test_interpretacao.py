@@ -67,3 +67,19 @@ def test_config_enviada():
     assert config.response_schema is Interpretacao
     assert config.response_mime_type == "application/json"
     assert config.system_instruction == PROMPT_SISTEMA
+
+
+def test_cliente_real_com_tempo_limite(monkeypatch):
+    from google import genai
+
+    recebidos = {}
+
+    class ClienteFalso:
+        def __init__(self, **kwargs):
+            recebidos.update(kwargs)
+            self.models = None
+
+    monkeypatch.setattr(genai, "Client", ClienteFalso)
+    InterpretadorGemini(CHAVE, "modelo-x")
+    assert recebidos["api_key"] == CHAVE
+    assert recebidos["http_options"].timeout == 30_000

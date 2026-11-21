@@ -3,7 +3,7 @@
 Conversa do requisito preliminar, das boas-vindas até "Veículo encontrado com sucesso". O comportamento, mensagem por mensagem, é o da skill do projeto (`.claude/skills/analise-pedido-orcamento/`). O desenho está em `docs/superpowers/specs/2026-11-20-chatbot-v2-design.md`.
 
 - O chatbot consulta a API v1 por HTTP. Ele nunca abre o SQLite.
-- O Gemini só interpreta as mensagens. As respostas saem do catálogo M1 a M24, montadas pelo código com valores da API.
+- O Gemini só interpreta as mensagens. As respostas saem do catálogo M1 a M25, montadas pelo código com valores da API.
 - A v2 não consulta peças nem preços. Depois de "veículo encontrado", o chatbot avisa que a consulta da peça ainda não está disponível (M11).
 
 ## Como rodar
@@ -69,7 +69,8 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 - Ela só devolve um JSON, validado pelo modelo Pydantic `Interpretacao`.
 - Toda resposta ao usuário sai do catálogo M1 a M25, montada pelo código com valores da API.
 - Valor extraído que não aparece no texto do usuário é descartado (`conferencia.py`).
-- Uma tentativa de injeção só consegue confundir a interpretação da própria mensagem. Nenhum dado inventado chega à resposta.
+- Um valor extraído só entra numa resposta como **trecho literal do texto do usuário** (até 60 caracteres), nunca como a string devolvida pela LLM. Assim, símbolos, homóglifos ou caracteres de controle gerados pela LLM não chegam ao usuário. Tudo o que o chatbot envia passa ainda por uma limpeza final (`limpar_saida`).
+- Uma tentativa de injeção só consegue confundir a interpretação: a pessoa recebe, no máximo, o próprio texto de volta, e nenhum dado inventado chega à resposta.
 
 **Banco de dados**
 - O chatbot não importa `sqlite3` nem `orcamento_pecas`; `tests/test_isolamento_llm.py` garante isso.
@@ -87,7 +88,7 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 - Nome e telefone são tratados pelo código, sem LLM.
 - Antes de qualquer chamada à LLM, o texto troca:
   - o nome cadastrado, completo ou em partes, por `[NOME]`;
-  - qualquer telefone por `[TELEFONE]`;
+  - telefones no formato brasileiro (com ou sem DDD e +55) por `[TELEFONE]`;
   - CPF por `[CPF]`;
   - CNPJ por `[CNPJ]`;
   - e-mail por `[EMAIL]`.
@@ -115,7 +116,7 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 | `compatibilidade.py` | Regra de compatibilidade de motor (cilindrada, válvulas, código, cilindros, comando). |
 | `selecao.py` | Regra P17 de correspondência de modelo. |
 | `api.py` | Cliente da API v1 com transporte injetável (`urllib` ou `TestClient`). |
-| `mensagens.py` | Catálogo M1 a M24 (igual ao da skill) e montagem dos textos. |
+| `mensagens.py` | Catálogo M1 a M25 (igual ao da skill) e montagem dos textos. |
 | `pendencias.py`, `registro.py` | Pendências e TXT da sessão. |
 | `config.py`, `erros.py`, `texto.py` | Configuração, erros e normalização. |
 | `__main__.py` | Laço do terminal. |

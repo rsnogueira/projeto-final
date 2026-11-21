@@ -42,3 +42,9 @@ def test_txt_sem_controle(nova_conversa):
     texto = conversa.encerrar().read_text(encoding="utf-8")
     assert "\x1b" not in texto
     assert "Usuário: oi[2J" in texto
+
+
+def test_limpar_saida_mantem_quebra_de_linha():
+    from chatbot_pecas.entrada import limpar_saida
+
+    assert limpar_saida("lista?\n1. A\r\x1b[2J\u2028\u202e") == "lista?\n1. A[2J"

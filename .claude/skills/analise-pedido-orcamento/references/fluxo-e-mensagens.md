@@ -42,14 +42,14 @@ Antes de qualquer etapa, inclusive a identificação:
 2. **Limite de tamanho.** Mais de 500 caracteres, contados depois da limpeza: M25, sem chamar a LLM. Com pergunta pendente, conta como tentativa inválida (ver "Tentativas inválidas").
 3. **Mascaramento antes da LLM.** O texto que vai para a LLM troca:
    - o nome cadastrado, completo ou em partes com 3 letras ou mais, por `[NOME]`;
-   - qualquer telefone, inclusive com +55, por `[TELEFONE]`;
+   - telefones no formato brasileiro, com ou sem DDD e +55, por `[TELEFONE]`;
    - CPF por `[CPF]`;
    - CNPJ por `[CNPJ]`;
    - e-mail por `[EMAIL]`.
    
    Ano, cilindrada, válvulas e códigos de motor nunca são mascarados. O TXT da sessão, que não é versionado, guarda o texto sem máscara.
 
-A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa de injeção de prompt só consegue confundir a interpretação da própria mensagem, e o que ela extrair ainda passa pela conferência contra o texto do usuário.
+A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa de injeção de prompt só consegue confundir a interpretação da própria mensagem, e o que ela extrair só entra numa resposta como trecho literal do texto do usuário (até 60 caracteres).
 
 ## Como montar os textos
 

@@ -72,7 +72,8 @@ def test_kicks_2018_m9(nova_conversa, transporte_api):
 
 
 def test_nao_sei_m20_e_lista_aberta(nova_conversa):
-    conversa = nova_conversa(_roteiro())
+    # depois da M20 a mensagem é interpretada primeiro (um pedido novo não pode ser capturado pela lista aberta)
+    conversa = nova_conversa(_roteiro(**{"1.6": interp("outra", veiculos=[veic(motorizacao="1.6")])}))
     conversa.responder(MARCH)
     assert conversa.responder("não sei") == [M["M20"]]
     assert conversa.responder("1.6") == [

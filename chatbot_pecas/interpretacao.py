@@ -60,14 +60,19 @@ Regras:
 """
 
 
+TEMPO_LIMITE_MS = 30_000  # por chamada ao Gemini
+
+
 class InterpretadorGemini:
     """Interpretador com o SDK oficial google-genai e saída estruturada (response_schema=Interpretacao)."""
 
     def __init__(self, chave: str, modelo: str, cliente: Any | None = None) -> None:
         if cliente is None:
             from google import genai
+            from google.genai import types
 
-            cliente = genai.Client(api_key=chave)
+            # sem tempo limite, o httpx do SDK espera para sempre e a M22 nunca chega
+            cliente = genai.Client(api_key=chave, http_options=types.HttpOptions(timeout=TEMPO_LIMITE_MS))
         self._cliente = cliente
         self._modelo = modelo
 

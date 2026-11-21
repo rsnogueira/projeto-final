@@ -1,4 +1,4 @@
-"""Catálogo de mensagens fixas (M1 a M24) e montagem das partes variáveis.
+"""Catálogo de mensagens fixas (M1 a M25) e montagem das partes variáveis.
 
 Os textos são os de .claude/skills/analise-pedido-orcamento/references/fluxo-e-mensagens.md; o teste
 tests/chatbot/test_mensagens.py garante que não divergem. Nenhuma resposta ao usuário sai fora daqui.

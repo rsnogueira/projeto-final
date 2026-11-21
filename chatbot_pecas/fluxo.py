@@ -1,4 +1,4 @@
-"""Máquina de estados da conversa (skill do projeto): decide tudo e responde só com o catálogo M1 a M24.
+"""Máquina de estados da conversa (skill do projeto): decide tudo e responde só com o catálogo M1 a M25.
 
 Sem entrada nem saída: recebe o texto do usuário e devolve as mensagens. A LLM (Interpretador) só interpreta, e
 cada valor que ela extrai é conferido contra o texto do usuário antes de ser usado. Nome e telefone são tratados
@@ -6,15 +6,17 @@ pelo código e mascarados antes de qualquer chamada à LLM. Respostas às listas
 resolvidas pelo código antes de recorrer à LLM.
 """
 
+import copy
 import json
+import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
 
 from chatbot_pecas.api import ClienteApi
 from chatbot_pecas.compatibilidade import candidatos_compativeis, extrair_atributos
-from chatbot_pecas.conferencia import aparece_no_texto, classificar_ano, mascarar
-from chatbot_pecas.entrada import limpar_entrada
+from chatbot_pecas.conferencia import aparece_no_texto, classificar_ano, mascarar, trecho_no_texto
+from chatbot_pecas.entrada import limpar_entrada, limpar_saida
 from chatbot_pecas.erros import FalhaTecnica
 from chatbot_pecas.identificacao import extrair_identificacao
 from chatbot_pecas.interpretacao import Interpretacao, Interpretador, PerguntaAceitavel, VeiculoPedido
@@ -100,13 +102,20 @@ class Conversa:
         self.registro.abrir()
         return self._enviar([MENSAGENS["M1"], MENSAGENS["M2"]])
 
+    _ESTADO_DA_CONVERSA = ("pendencias", "estado", "_nome", "_telefone", "_fabricantes", "_pedido", "_fila", "_busca",
+                           "_lista", "_lista_aberta", "_candidato", "_ultimo", "_pendente", "_tentativas")
+
     def responder(self, texto: str) -> list[str]:
+        """Uma rodada é uma transação: se falhar no meio, o estado volta ao de antes da mensagem (M22)."""
         texto = limpar_entrada(texto)  # antes de gravar e de processar: sem caracteres de controle
         self.registro.escrever("Usuário", texto)
+        salvo = copy.deepcopy({nome: getattr(self, nome) for nome in self._ESTADO_DA_CONVERSA})
         try:
             respostas = self._processar(texto)
-        except FalhaTecnica as erro:
-            self.pendencias.adicionar("FALHA", str(erro))
+        except Exception as erro:  # FalhaTecnica ou defeito: sem traceback para o usuário, sem perder a conversa
+            for nome, valor in salvo.items():
+                setattr(self, nome, valor)
+            self.pendencias.adicionar("FALHA", str(erro) if isinstance(erro, FalhaTecnica) else type(erro).__name__)
             respostas = [MENSAGENS["M22"]]
         return self._enviar(respostas)
 
@@ -123,6 +132,7 @@ class Conversa:
     # --- apoio --------------------------------------------------------------------------------------------------
 
     def _enviar(self, mensagens: list[str]) -> list[str]:
+        mensagens = [limpar_saida(m) for m in mensagens]  # defesa em profundidade: nada de controle no terminal/TXT
         for mensagem in mensagens:
             self.registro.escrever("Chatbot", mensagem)
         return mensagens
@@ -139,20 +149,21 @@ class Conversa:
 
     @staticmethod
     def _conferir(interpretacao: Interpretacao, texto: str) -> Interpretacao:
-        """Descarta o que a LLM extraiu e não está no texto do usuário (o ano é conferido em classificar_ano)."""
+        """Troca cada valor extraído pelo trecho do texto do usuário que ele corresponde, ou descarta (o ano é
+        conferido em classificar_ano). Assim, nada escrito pela LLM chega a uma resposta."""
 
         def manter(valor: str | None) -> str | None:
-            return valor if valor and aparece_no_texto(valor, texto) else None
+            return trecho_no_texto(valor, texto) if valor else None
 
         veiculos = [v.model_copy(update={"modelo": manter(v.modelo), "motorizacao": manter(v.motorizacao),
                                          "combustivel": manter(v.combustivel),
-                                         "pecas": [p for p in v.pecas if manter(p)]})
+                                         "pecas": [t for p in v.pecas if (t := manter(p))]})
                     for v in interpretacao.veiculos]
         perguntas = [p.model_copy(update={"nome": manter(p.nome)}) for p in interpretacao.perguntas]
         perguntas = [p for p in perguntas if p.nome or p.tipo in ("tipo_de_pergunta", "fornecedor")]
         return interpretacao.model_copy(update={
             "veiculos": veiculos, "perguntas": perguntas,
-            "pecas_gerais": [p for p in interpretacao.pecas_gerais if manter(p)],
+            "pecas_gerais": [t for p in interpretacao.pecas_gerais if (t := manter(p))],
         })
 
     def _carregar_fabricantes(self) -> dict[str, int]:
@@ -200,6 +211,11 @@ class Conversa:
             mensagens = self._concluir([MENSAGENS["M20"]])
             self._lista_aberta = aberta  # sem veículo pendente, a lista fica aberta por uma mensagem
             return mensagens
+        if self.estado == "ESCOLHA_VEICULO":  # M18 sem escolha: encerra todos, sem seguir para o próximo (M19)
+            veiculos = juntar([p.descrever() for p in self._fila])
+            self.pendencias.adicionar("AMBIGUIDADE", f"veículos informados: {veiculos}; nenhum escolhido")
+            self._fila = []
+            return self._concluir([MENSAGENS["M24"]])
         if self._pedido:
             for campo in self._pedido.faltantes():
                 self.pendencias.adicionar("DADO AUSENTE", f"{descrever_faltantes([campo])}: não informado")
@@ -222,9 +238,12 @@ class Conversa:
             return self._invalida() if self.estado != "LIVRE" else [MENSAGENS["M4"]]
         if self.estado == "LIVRE" and self._lista_aberta:
             lista, self._lista_aberta = self._lista_aberta, None
-            resolvido = self._resolver_lista_aberta(texto, lista)
-            if resolvido is not None:
-                return resolvido
+            interpretacao, mascarado = self._interpretar(texto)
+            if not any(v.modelo or v.ano for v in interpretacao.veiculos):  # sem outro veículo: responde à lista
+                resolvido = self._resolver_lista_aberta(texto, lista)
+                if resolvido is not None:
+                    return resolvido
+            return self._livre(interpretacao, mascarado)
         interpretacao, mascarado = self._interpretar(texto)
         if self.estado == "COLETA":
             return self._coletar(interpretacao, mascarado)
@@ -249,6 +268,8 @@ class Conversa:
         if not interpretacao.compreensivel:
             return [MENSAGENS["M4"]]
         respostas = [r for pergunta in interpretacao.perguntas for r in self._responder_pergunta(pergunta)]
+        if interpretacao.intencao == "fora_do_tema":  # ex.: peça que não é de motor, mesmo com veículo: M5
+            return [*respostas, MENSAGENS["M5"]]
         tem_pedido = (interpretacao.intencao in ("pedido", "correcao") or interpretacao.pecas_gerais
                       or any(_tem_dado(v) for v in interpretacao.veiculos))
         if tem_pedido:
@@ -288,6 +309,7 @@ class Conversa:
     def _novo_pedido(self, interpretacao: Interpretacao, texto: str) -> list[str]:
         veiculos = [v for v in interpretacao.veiculos if _tem_dado(v)]
         if len(veiculos) > 1:
+            self._pedido = None  # nada (correção, desistência) pode recair sobre o veículo anterior
             self._fila = []
             for v in veiculos:
                 pedido = Pedido()
@@ -461,13 +483,15 @@ class Conversa:
     def _resolver_lista(self, texto: str) -> list[str] | None:
         """Resposta à lista resolvida pelo código (número, código, cilindrada, nome); None se precisar da LLM."""
         bruto = texto.strip()
-        if bruto.isdigit():
+        if re.fullmatch(r"[0-9]{1,3}", bruto):  # só algarismos ASCII ('²'.isdigit() é True, mas int('²') falha)
             indice = int(bruto) - 1
             itens = self._fila if self.estado == "ESCOLHA_VEICULO" else self._lista
             if not 0 <= indice < len(itens):
                 return self._invalida()
             return self._escolher(indice)
         if self.estado == "ESCOLHA_MOTOR":
+            if re.search(r"(?<!\d)\d{4}(?!\d)", texto):  # um ano na mensagem indica correção: a LLM decide
+                return None
             codigos = [c for cand in self._lista for c in cand["motor"].get("codigos") or []]
             atributos = extrair_atributos(texto, codigos)
             if atributos.vazio:
