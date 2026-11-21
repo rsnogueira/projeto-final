@@ -2,11 +2,12 @@
 
 Sem entrada nem saída: recebe o texto do usuário e devolve as mensagens. A LLM (Interpretador) só interpreta, e
 cada valor que ela extrai é conferido contra o texto do usuário antes de ser usado. Nome e telefone são tratados
-pelo código e mascarados antes de qualquer chamada à LLM.
+pelo código e mascarados antes de qualquer chamada à LLM. Respostas às listas (número, código, cilindrada...) são
+resolvidas pelo código antes de recorrer à LLM.
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -25,6 +26,8 @@ from chatbot_pecas.texto import normalizar
 FORNECEDOR = "RIOSULENSE"
 ALERTAS_NAO_ENCONTRADO = ("MODELO_NAO_ENCONTRADO", "ANO_FORA_DO_INTERVALO", "COMBUSTIVEL_NAO_ENCONTRADO",
                           "FABRICANTE_NAO_ENCONTRADO", "FABRICANTE_SEM_VEICULOS")
+LIMITE_TENTATIVAS = 3
+ESTADOS_DE_LISTA = ("ESCOLHA_VEICULO", "ESCOLHA_MOTOR", "ESCOLHA_COMBUSTIVEL")
 
 
 class ConfirmadorVeiculo(Protocol):
@@ -50,9 +53,21 @@ class Pedido:
         return {"modelo": self.modelo, "ano": self.ano, "motorizacao": self.motorizacao,
                 "combustivel": self.combustivel, "pecas": self.pecas}
 
+    def descrever(self) -> str:
+        """{dados do veículo} com o que o usuário informou (itens da M18 e M19)."""
+        motor = normalizar(self.motorizacao) if self.motorizacao else None
+        combustivel = normalizar(self.combustivel) if self.combustivel else None
+        if self.ano:
+            return dados_do_veiculo(normalizar(self.modelo or ""), self.ano, motorizacao=motor, combustivel=combustivel)
+        return ", ".join(p for p in (normalizar(self.modelo or ""), f"motor {motor}" if motor else None, combustivel) if p)
+
 
 def _tem_dado(veiculo: VeiculoPedido) -> bool:
     return any((veiculo.modelo, veiculo.ano, veiculo.motorizacao, veiculo.combustivel, veiculo.pecas))
+
+
+def _tem_veiculo(veiculo: VeiculoPedido | None) -> bool:
+    return bool(veiculo and any((veiculo.modelo, veiculo.ano, veiculo.motorizacao, veiculo.combustivel)))
 
 
 class Conversa:
@@ -68,9 +83,14 @@ class Conversa:
         self._telefone: str | None = None
         self._fabricantes: dict[str, int] | None = None
         self._pedido: Pedido | None = None
+        self._fila: list[Pedido] = []
         self._busca: dict | None = None
         self._lista: list = []
+        self._lista_aberta: list[dict] | None = None
         self._candidato: dict | None = None
+        self._ultimo: dict | None = None
+        self._pendente: str | None = None
+        self._tentativas = 0
 
     # --- interface ----------------------------------------------------------------------------------------------
 
@@ -145,16 +165,60 @@ class Conversa:
                     return " ".join(palavras[:i] + palavras[i + len(partes):]) or None, nome
         return " ".join(palavras) or None, None
 
+    def _perguntar(self, mensagem: str, estado: str) -> list[str]:
+        """Faz uma pergunta que fica pendente (M6, M23, M8, M9, M18) e zera as tentativas inválidas."""
+        self.estado, self._pendente, self._tentativas = estado, mensagem, 0
+        return [mensagem]
+
+    def _invalida(self) -> list[str]:
+        """Mensagem que não responde à pergunta pendente: repete a pergunta; na 3ª seguida, encerra o pedido."""
+        self._tentativas += 1
+        if self._tentativas >= LIMITE_TENTATIVAS:
+            return self._desistir()
+        assert self._pendente is not None
+        return [self._pendente]
+
+    def _rotulo_busca(self) -> str:
+        consulta = (self._busca or {}).get("consulta") or {}
+        modelo = (consulta.get("modelo") or {}).get("normalizado") or ""
+        ano = (consulta.get("ano") or {}).get("normalizado") or ""
+        return f"{modelo} {ano}".strip()
+
+    def _desistir(self) -> list[str]:
+        if self.estado in ("ESCOLHA_MOTOR", "ESCOLHA_COMBUSTIVEL"):
+            tipo = "motores" if self.estado == "ESCOLHA_MOTOR" else "combustíveis"
+            self.pendencias.adicionar("AMBIGUIDADE",
+                                      f"{len(self._lista)} {tipo} candidatos para {self._rotulo_busca()}; não resolvida")
+            aberta = list(self._lista) if self.estado == "ESCOLHA_MOTOR" and not self._fila else None
+            mensagens = self._concluir([MENSAGENS["M20"]])
+            self._lista_aberta = aberta  # sem veículo pendente, a lista fica aberta por uma mensagem
+            return mensagens
+        if self._pedido:
+            for campo in self._pedido.faltantes():
+                self.pendencias.adicionar("DADO AUSENTE", f"{descrever_faltantes([campo])}: não informado")
+        return self._concluir([MENSAGENS["M24"]])
+
     # --- estados ------------------------------------------------------------------------------------------------
 
     def _processar(self, texto: str) -> list[str]:
         if self.estado == "IDENTIFICACAO":
             return self._identificar(texto)
+        if self.estado in ESTADOS_DE_LISTA:
+            resolvido = self._resolver_lista(texto)
+            if resolvido is not None:
+                return resolvido
         if not texto.strip():
-            return [MENSAGENS["M4"]]
+            return self._invalida() if self.estado != "LIVRE" else [MENSAGENS["M4"]]
+        if self.estado == "LIVRE" and self._lista_aberta:
+            lista, self._lista_aberta = self._lista_aberta, None
+            resolvido = self._resolver_lista_aberta(texto, lista)
+            if resolvido is not None:
+                return resolvido
         interpretacao, mascarado = self._interpretar(texto)
         if self.estado == "COLETA":
             return self._coletar(interpretacao, mascarado)
+        if self.estado in ESTADOS_DE_LISTA:
+            return self._responder_lista(interpretacao, mascarado)
         return self._livre(interpretacao, mascarado)
 
     def _identificar(self, texto: str) -> list[str]:
@@ -212,9 +276,34 @@ class Conversa:
 
     def _novo_pedido(self, interpretacao: Interpretacao, texto: str) -> list[str]:
         veiculos = [v for v in interpretacao.veiculos if _tem_dado(v)]
+        if len(veiculos) > 1:
+            self._fila = []
+            for v in veiculos:
+                pedido = Pedido()
+                self._preencher(pedido, v, interpretacao.pecas_gerais, texto)
+                self._fila.append(pedido)
+            itens = [p.descrever() for p in self._fila]
+            return self._perguntar(lista_numerada(MENSAGENS["M18"], itens), "ESCOLHA_VEICULO")
+        veiculo = veiculos[0] if veiculos else None
+        pecas_novas = [*(veiculo.pecas if veiculo else []), *interpretacao.pecas_gerais]
+        if self._ultimo and pecas_novas and not _tem_veiculo(veiculo):  # "e o pistão?": mesmo veículo
+            if self._ultimo.get("encontrado"):
+                return self._reaproveitar_veiculo(pecas_novas)
+            self._pedido = replace(self._ultimo["pedido"], pecas=pecas_novas)
+            return self._continuar()
         self._pedido = Pedido()
-        self._preencher(self._pedido, veiculos[0] if veiculos else None, interpretacao.pecas_gerais, texto)
+        self._preencher(self._pedido, veiculo, interpretacao.pecas_gerais, texto)
+        if self._ultimo and not self._pedido.pecas and veiculo and veiculo.modelo:  # "e para o Kicks?"
+            self._pedido.pecas = list(self._ultimo["pedido"].pecas)
         return self._continuar()
+
+    def _reaproveitar_veiculo(self, pecas: list[str]) -> list[str]:
+        pecas = [p.lower() for p in pecas]
+        for peca in pecas:
+            self.pendencias.adicionar("PEÇA NÃO CONSULTADA", f"{peca}: consulta de peças fora da v2")
+        assert self._ultimo is not None
+        self._ultimo["pedido"] = replace(self._ultimo["pedido"], pecas=pecas)
+        return [formatar("M11", peca=juntar(pecas))]
 
     @staticmethod
     def _preencher(pedido: Pedido, veiculo: VeiculoPedido | None, pecas_gerais: list[str], texto: str,
@@ -249,20 +338,23 @@ class Conversa:
         faltam = pedido.faltantes()
         if not faltam:
             return self._buscar()
-        self.estado = "COLETA"
         if faltam == ["ano"] and pedido.ano_invalido:
-            return [MENSAGENS["M23"]]
-        return [formatar("M6", dados_faltantes=descrever_faltantes(faltam))]
+            return self._perguntar(MENSAGENS["M23"], "COLETA")
+        return self._perguntar(formatar("M6", dados_faltantes=descrever_faltantes(faltam)), "COLETA")
 
     def _coletar(self, interpretacao: Interpretacao, texto: str) -> list[str]:
-        veiculo = interpretacao.veiculos[0] if interpretacao.veiculos else None
         assert self._pedido is not None
-        self._preencher(self._pedido, veiculo, interpretacao.pecas_gerais, texto,
-                        sobrescrever=interpretacao.intencao == "correcao")
-        return self._continuar()
+        if interpretacao.intencao == "nao_sei":
+            return self._desistir()
+        veiculo = interpretacao.veiculos[0] if interpretacao.veiculos else None
+        mudou = self._preencher(self._pedido, veiculo, interpretacao.pecas_gerais, texto,
+                                sobrescrever=interpretacao.intencao == "correcao")
+        if mudou or (self._pedido.ano_invalido and self._pendente != MENSAGENS["M23"]):
+            return self._continuar()
+        return self._invalida()
 
     def _informado(self, consulta: dict, pedido: Pedido) -> str:
-        """{dados do veículo} da M7 e da M19: o que o usuário informou, como a API ecoa em `consulta`."""
+        """{dados do veículo} da M7: o que o usuário informou, como a API ecoa em `consulta`."""
 
         def eco(campo: str):
             return (consulta.get(campo) or {}).get("normalizado")
@@ -282,6 +374,7 @@ class Conversa:
         dados = resposta.get("dados") or {}
         consulta = resposta.get("consulta") or {}
         candidatos = dados.get("candidatos") or []
+        self._busca = {"dados": dados, "consulta": consulta, "somente_baixa": False}
         if not candidatos:
             for alerta in resposta.get("alertas") or []:
                 if alerta.get("codigo") in ALERTAS_NAO_ENCONTRADO:
@@ -289,6 +382,7 @@ class Conversa:
             return self._concluir([formatar("M7", dados_do_veiculo=self._informado(consulta, pedido))])
         selecao = aplicar_p17(dados)
         candidatos = selecao.candidatos
+        self._busca["somente_baixa"] = selecao.somente_baixa
         if pedido.motorizacao:
             codigos = [c for cand in candidatos for c in cand["motor"].get("codigos") or []]
             atributos = extrair_atributos(pedido.motorizacao, codigos)
@@ -299,11 +393,10 @@ class Conversa:
                                                          f"{pedido.motorizacao} (candidatos: {chaves})")
                 return self._concluir([formatar("M7", dados_do_veiculo=self._informado(consulta, pedido))])
             candidatos = compativeis
-        self._busca = {"dados": dados, "consulta": consulta, "somente_baixa": selecao.somente_baixa}
         if len(candidatos) > 1:
-            self.estado = "ESCOLHA_MOTOR"
             self._lista = candidatos
-            return [lista_numerada(MENSAGENS["M8"], [self._texto_motor(c) for c in candidatos])]
+            return self._perguntar(lista_numerada(MENSAGENS["M8"], [self._texto_motor(c) for c in candidatos]),
+                                   "ESCOLHA_MOTOR")
         return self._definir_motor(candidatos[0])
 
     @staticmethod
@@ -314,9 +407,8 @@ class Conversa:
         self._candidato = candidato
         combustiveis = candidato.get("combustiveis") or []
         if len(combustiveis) > 1:
-            self.estado = "ESCOLHA_COMBUSTIVEL"
             self._lista = combustiveis
-            return [lista_numerada(MENSAGENS["M9"], combustiveis)]
+            return self._perguntar(lista_numerada(MENSAGENS["M9"], combustiveis), "ESCOLHA_COMBUSTIVEL")
         return self._encontrado(candidato, combustiveis[0] if combustiveis else None)
 
     def _encontrado(self, candidato: dict, combustivel: str | None) -> list[str]:
@@ -330,20 +422,97 @@ class Conversa:
             modelo = descricao_aplicacao(dados, codigos[0])
         else:
             modelo = (consulta.get("modelo") or {}).get("normalizado") or ""
-        veiculo = dados_do_veiculo(modelo, (consulta.get("ano") or {}).get("normalizado") or "", fabricante,
-                                   self._texto_motor(candidato), combustivel)
+        ano = (consulta.get("ano") or {}).get("normalizado") or ""
+        veiculo = dados_do_veiculo(modelo, ano, fabricante, self._texto_motor(candidato), combustivel)
         pecas = [p.lower() for p in self._pedido.pecas]
         for peca in pecas:
             self.pendencias.adicionar("PEÇA NÃO CONSULTADA", f"{peca}: consulta de peças fora da v2")
         if self._confirmador:
-            confirmacao = {"fabricante": fabricante, "modelo": modelo, "ano": (consulta.get("ano") or {}).get("normalizado"),
-                           "chave_motor": candidato["chave_motor"], "combustivel": combustivel,
-                           "codigos_aplicacao": codigos}
+            confirmacao = {"fabricante": fabricante, "modelo": modelo, "ano": ano, "combustivel": combustivel,
+                           "chave_motor": candidato["chave_motor"], "codigos_aplicacao": codigos}
             for _categoria, texto in self._confirmador.confirmar(confirmacao):
                 self.pendencias.adicionar("FIPE", texto)
-        return self._concluir([formatar("M10", dados_do_veiculo=veiculo), formatar("M11", peca=juntar(pecas))])
+        return self._concluir([formatar("M10", dados_do_veiculo=veiculo), formatar("M11", peca=juntar(pecas))],
+                              encontrado=True)
 
-    def _concluir(self, mensagens: list[str]) -> list[str]:
-        self.estado = "LIVRE"
-        self._lista = []
+    def _concluir(self, mensagens: list[str], encontrado: bool = False) -> list[str]:
+        """Fecha o veículo atual (M10+M11, M7, M20 ou M24) e segue com o próximo da fila (M19), se houver."""
+        if self._pedido:
+            self._ultimo = {"pedido": self._pedido, "encontrado": encontrado}
+        self.estado, self._lista, self._pendente, self._tentativas = "LIVRE", [], None, 0
+        if self._fila:
+            self._pedido = self._fila.pop(0)
+            mensagens = [*mensagens, formatar("M19", dados_do_veiculo=self._pedido.descrever()), *self._continuar()]
         return mensagens
+
+    # --- listas ---------------------------------------------------------------------------------------------------
+
+    def _resolver_lista(self, texto: str) -> list[str] | None:
+        """Resposta à lista resolvida pelo código (número, código, cilindrada, nome); None se precisar da LLM."""
+        bruto = texto.strip()
+        if bruto.isdigit():
+            indice = int(bruto) - 1
+            itens = self._fila if self.estado == "ESCOLHA_VEICULO" else self._lista
+            if not 0 <= indice < len(itens):
+                return self._invalida()
+            return self._escolher(indice)
+        if self.estado == "ESCOLHA_MOTOR":
+            codigos = [c for cand in self._lista for c in cand["motor"].get("codigos") or []]
+            atributos = extrair_atributos(texto, codigos)
+            if atributos.vazio:
+                return None
+            compativeis = candidatos_compativeis(self._lista, atributos)
+            if len(compativeis) == 1:
+                return self._escolher(self._lista.index(compativeis[0]))
+            if compativeis:
+                self._lista = compativeis
+                return self._perguntar(lista_numerada(MENSAGENS["M8"], [self._texto_motor(c) for c in compativeis]),
+                                       "ESCOLHA_MOTOR")
+            return self._invalida()
+        if self.estado == "ESCOLHA_COMBUSTIVEL":
+            achados = [i for i, c in enumerate(self._lista) if aparece_no_texto(c, texto)]
+        else:
+            achados = [i for i, p in enumerate(self._fila) if p.modelo and aparece_no_texto(p.modelo, texto)]
+        return self._escolher(achados[0]) if len(achados) == 1 else None
+
+    def _escolher(self, indice: int) -> list[str]:
+        if self.estado == "ESCOLHA_VEICULO":
+            self._pedido = self._fila.pop(indice)
+            return self._continuar()
+        total = len(self._lista)
+        if self.estado == "ESCOLHA_MOTOR":
+            candidato = self._lista[indice]
+            self.pendencias.adicionar("AMBIGUIDADE", f"{total} motores candidatos para {self._rotulo_busca()}; "
+                                                     f"escolha do usuário: {indice + 1} ({candidato['chave_motor']})")
+            return self._definir_motor(candidato)
+        combustivel = self._lista[indice]
+        assert self._candidato is not None
+        self.pendencias.adicionar("AMBIGUIDADE", f"{total} combustíveis para {self._rotulo_busca()} "
+                                                 f"({self._candidato['chave_motor']}); escolha do usuário: "
+                                                 f"{indice + 1} ({combustivel})")
+        return self._encontrado(self._candidato, combustivel)
+
+    def _resolver_lista_aberta(self, texto: str, lista: list[dict]) -> list[str] | None:
+        """Depois da M20 sem veículo pendente: um atributo de motor na mensagem seguinte reabre a mesma lista."""
+        codigos = [c for cand in lista for c in cand["motor"].get("codigos") or []]
+        atributos = extrair_atributos(texto, codigos)
+        compativeis = [] if atributos.vazio else candidatos_compativeis(lista, atributos)
+        if not compativeis or self._ultimo is None:
+            return None
+        self._pedido = self._ultimo["pedido"]
+        if len(compativeis) == 1:
+            return self._definir_motor(compativeis[0])
+        self._lista = compativeis
+        return self._perguntar(lista_numerada(MENSAGENS["M8"], [self._texto_motor(c) for c in compativeis]),
+                               "ESCOLHA_MOTOR")
+
+    def _responder_lista(self, interpretacao: Interpretacao, texto: str) -> list[str]:
+        """Resposta à lista que o código não resolveu: "não sei", correção ou tentativa inválida."""
+        if interpretacao.intencao == "nao_sei" and self.estado != "ESCOLHA_VEICULO":
+            return self._desistir()
+        veiculo = interpretacao.veiculos[0] if interpretacao.veiculos else None
+        if interpretacao.intencao == "correcao" and self._pedido and _tem_veiculo(veiculo):
+            if self._preencher(self._pedido, veiculo, interpretacao.pecas_gerais, texto, sobrescrever=True):
+                self.estado, self._lista = "LIVRE", []
+                return self._continuar()
+        return self._invalida()

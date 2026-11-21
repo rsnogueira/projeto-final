@@ -133,6 +133,13 @@ def test_fabricante_separado_do_modelo(nova_conversa, transporte_api):
         transporte_api.chamadas)
 
 
+def test_yd25_filtra_lista(nova_conversa):
+    texto = "bronzina do Frontier 2008 com motor YD25"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Frontier", "2008", "YD25", pecas=["bronzina"])])})
+    assert conversa.responder(texto) == ["O motor do seu veículo é um destes da lista?\n1. YD25 SELL 2.5L 16V\n"
+                                         "2. YD25DDTI / YD25ETI 2.5L 16V DOHC L4\n3. YD25ETI 2.5 16V L4 DOHC"]
+
+
 def test_perguntas_aceitaveis(nova_conversa):
     conversa = nova_conversa({
         "Vocês trabalham com peças da Riosulense?": interp("pergunta", perguntas=[perg("fornecedor", "Riosulense")]),
