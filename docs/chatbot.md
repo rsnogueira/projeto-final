@@ -15,9 +15,11 @@ Em dois terminais PowerShell, na raiz do projeto:
 .venv\Scripts\python.exe -m orcamento_pecas servidor
 
 # terminal 2: o chatbot
-$env:GEMINI_API_KEY = "<sua chave>"
+$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
 .venv\Scripts\python.exe -m chatbot_pecas
 ```
+
+Use o `Read-Host` para informar a chave. Se a chave for escrita direto no comando (`$env:GEMINI_API_KEY = "..."`), o PowerShell grava essa linha em texto puro no histórico de comandos. Se isso já aconteceu, revogue a chave no painel do Google e gere outra.
 
 A sessão termina com `sair`, Ctrl+Z seguido de Enter (fim da entrada) ou Ctrl+C. Ao terminar, o chatbot mostra onde gravou o TXT.
 
@@ -56,9 +58,50 @@ O TXT da sessão fica em `saidas/chat/ddmmaaaa_chat_{#}.txt`. O `{#}` é sequenc
 O teste com o Gemini real fica fora da suíte padrão. Para rodá-lo, com a sua chave:
 
 ```powershell
-$env:GEMINI_API_KEY = "<sua chave>"; $env:CHATBOT_TESTE_LLM_REAL = "1"
+$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL = "1"
 .venv\Scripts\python.exe -m pytest -m llm_real
 ```
+
+## Segurança
+
+**Injeção de prompt**
+- A LLM não tem ferramentas: não chama a API nem acessa nada.
+- Ela só devolve um JSON, validado pelo modelo Pydantic `Interpretacao`.
+- Toda resposta ao usuário sai do catálogo M1 a M25, montada pelo código com valores da API.
+- Valor extraído que não aparece no texto do usuário é descartado (`conferencia.py`).
+- Uma tentativa de injeção só consegue confundir a interpretação da própria mensagem. Nenhum dado inventado chega à resposta.
+
+**Banco de dados**
+- O chatbot não importa `sqlite3` nem `orcamento_pecas`; `tests/test_isolamento_llm.py` garante isso.
+- Ele usa só 4 rotas GET.
+- A API abre o banco em modo somente leitura (`mode=ro` e `PRAGMA query_only`).
+- O SQL é sempre parametrizado, e o texto digitado nunca chega ao SQL: a correspondência de modelo é feita em Python.
+- A API escuta só em `127.0.0.1`.
+- `ORCAMENTO_API_URL` só aceita `http` ou `https`.
+
+**Entrada do usuário** (`entrada.py`, `fluxo.py`)
+- Caracteres de controle e invisíveis são removidos antes de gravar e de processar.
+- Mensagem com mais de 500 caracteres recebe a M25, sem chamar a LLM.
+
+**Dados pessoais**
+- Nome e telefone são tratados pelo código, sem LLM.
+- Antes de qualquer chamada à LLM, o texto troca:
+  - o nome cadastrado, completo ou em partes, por `[NOME]`;
+  - qualquer telefone por `[TELEFONE]`;
+  - CPF por `[CPF]`;
+  - CNPJ por `[CNPJ]`;
+  - e-mail por `[EMAIL]`.
+- O TXT guarda o texto sem máscara e fica em `saidas/`, fora do git.
+
+**Chave**
+- A chave fica só na variável de ambiente e não aparece no `repr` da configuração.
+- Erros do SDK são relatados sem a mensagem original.
+- Os testes conferem que a chave não vai para o TXT nem para a saída do terminal.
+
+**Responsabilidade do operador** (pendências em `docs/pendencias.md`)
+- Por quanto tempo guardar os TXT com dados pessoais (P18).
+- Os termos de uso de dados do plano do Gemini (P19).
+- Autenticação antes de expor a API fora de `127.0.0.1` (P20).
 
 ## Mapa do código (`chatbot_pecas/`)
 
@@ -66,7 +109,8 @@ $env:GEMINI_API_KEY = "<sua chave>"; $env:CHATBOT_TESTE_LLM_REAL = "1"
 |---|---|
 | `fluxo.py` | Máquina de estados `Conversa`: identificação, triagem, perguntas aceitáveis, coleta, busca, listas, tentativas e pendências. |
 | `interpretacao.py` | Esquema `Interpretacao` (Pydantic), `PROMPT_SISTEMA` e `InterpretadorGemini` (google-genai). |
-| `conferencia.py` | Conferência do que a LLM extraiu contra o texto do usuário; ano; mascaramento de nome e telefone. |
+| `conferencia.py` | Conferência do que a LLM extraiu contra o texto do usuário; ano; mascaramento de dados pessoais antes da LLM. |
+| `entrada.py` | Limpeza da entrada: sem caracteres de controle nem invisíveis de formatação. |
 | `identificacao.py` | Nome e telefone, extraídos pelo código, sem LLM. |
 | `compatibilidade.py` | Regra de compatibilidade de motor (cilindrada, válvulas, código, cilindros, comando). |
 | `selecao.py` | Regra P17 de correspondência de modelo. |
