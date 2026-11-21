@@ -1,0 +1,57 @@
+"""TXT da sessão (skill: references/registro-sessao.md): nome, linhas com hora e autor, seção de pendências."""
+
+from datetime import datetime
+from pathlib import Path
+
+from chatbot_pecas.registro import Registro
+
+AGORA = datetime(2026, 11, 20, 14, 2, 10)
+
+
+def _registro(pasta: Path) -> Registro:
+    return Registro(pasta, agora=lambda: AGORA)
+
+
+def test_nome_primeiro_do_dia(tmp_path):
+    assert _registro(tmp_path).abrir().name == "20112026_chat_1.txt"
+
+
+def test_nome_sequencial_com_lacunas(tmp_path):
+    for nome in ("20112026_chat_1.txt", "20112026_chat_3.txt", "19112026_chat_9.txt"):
+        (tmp_path / nome).write_text("anterior", encoding="utf-8")
+    caminho = _registro(tmp_path).abrir()
+    assert caminho.name == "20112026_chat_4.txt"
+    assert (tmp_path / "20112026_chat_3.txt").read_text(encoding="utf-8") == "anterior"
+
+
+def test_cria_a_pasta(tmp_path):
+    assert _registro(tmp_path / "saidas" / "chat").abrir().exists()
+
+
+def test_linha_e_continuacao(tmp_path):
+    registro = _registro(tmp_path)
+    caminho = registro.abrir()
+    registro.escrever("Usuário", "Preciso de anel de pistão do March 2015.")
+    registro.escrever("Chatbot", "O motor do seu veículo é um destes da lista?\n1. HR10 1.0 12V L3 DOHC\n2. HR16 - 1.6L 16V DOHC L4")
+    assert caminho.read_text(encoding="utf-8").splitlines() == [
+        "[14:02:10] Usuário: Preciso de anel de pistão do March 2015.",
+        "[14:02:10] Chatbot: O motor do seu veículo é um destes da lista?",
+        "  1. HR10 1.0 12V L3 DOHC",
+        "  2. HR16 - 1.6L 16V DOHC L4",
+    ]
+
+
+def test_secao_pendencias(tmp_path):
+    registro = _registro(tmp_path)
+    registro.abrir()
+    registro.escrever("Chatbot", "Como posso ajudar?")
+    caminho = registro.fechar(["[PEÇA NÃO CONSULTADA] bronzina: consulta de peças fora da v2"])
+    assert caminho.read_text(encoding="utf-8").splitlines()[-3:] == [
+        "", "=== Pendências da sessão ===", "[PEÇA NÃO CONSULTADA] bronzina: consulta de peças fora da v2"]
+
+
+def test_sem_pendencias(tmp_path):
+    registro = _registro(tmp_path)
+    registro.abrir()
+    caminho = registro.fechar([])
+    assert caminho.read_text(encoding="utf-8").splitlines()[-2:] == ["=== Pendências da sessão ===", "Nenhuma pendência."]
