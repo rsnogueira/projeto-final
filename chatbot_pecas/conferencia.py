@@ -104,7 +104,7 @@ _DADOS_PESSOAIS = (
 
 
 def mascarar(texto: str, nome: str | None, telefone: str | None) -> str:
-    """Texto que vai à LLM: telefone e nome cadastrados (completo e em partes de 3 letras ou mais), CNPJ, e-mail,
+    """Texto que vai à LLM: telefone e nome cadastrados (completo e o primeiro nome, com 3 letras ou mais), CNPJ, e-mail,
     CPF e telefones no formato brasileiro viram marcadores. O TXT da sessão guarda o texto sem máscara."""
     if telefone:
         def troca(achado: re.Match[str]) -> str:
@@ -117,7 +117,8 @@ def mascarar(texto: str, nome: str | None, telefone: str | None) -> str:
         texto = padrao.sub(marcador, texto)
     if nome:
         texto = _substituir_termo(texto, nome, "[NOME]")
-        for parte in re.findall(r"[A-Z]+", normalizar(nome)):  # partes só com letras (sem vírgula, ponto...)
-            if len(parte) >= 3:
-                texto = _substituir_termo(texto, parte, "[NOME]")
+        # só o primeiro nome (decisão do usuário): o sobrenome sozinho pode ser nome de peça (ex.: Correia)
+        partes = re.findall(r"[A-Z]+", normalizar(nome))  # só letras (sem vírgula, ponto...)
+        if partes and len(partes[0]) >= 3:
+            texto = _substituir_termo(texto, partes[0], "[NOME]")
     return texto

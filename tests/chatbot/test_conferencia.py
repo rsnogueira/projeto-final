@@ -49,8 +49,17 @@ def test_nome_parcial():
     assert mascarar("sou a Ana, quero bronzina", NOME, TELEFONE) == "sou a [NOME], quero bronzina"
 
 
-def test_sobrenome():
-    assert mascarar("Exemplo aqui", NOME, TELEFONE) == "[NOME] aqui"
+def test_sobrenome_sozinho_nao_e_mascarado():
+    # decisão do usuário: só nome completo e primeiro nome (o sobrenome pode ser nome de peça)
+    assert mascarar("Exemplo aqui", NOME, TELEFONE) == "Exemplo aqui"
+
+
+def test_sobrenome_igual_a_peca():
+    nome, telefone = "João Correia", "11988887777"
+    assert mascarar("preciso da correia dentada do Kicks 2018", nome, telefone) == (
+        "preciso da correia dentada do Kicks 2018")
+    assert mascarar("sou o João, quero a correia", nome, telefone) == "sou o [NOME], quero a correia"
+    assert mascarar("João Correia aqui", nome, telefone) == "[NOME] aqui"
 
 
 def test_cpf_formatado_e_sem_formato():

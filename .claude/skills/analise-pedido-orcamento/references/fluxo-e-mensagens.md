@@ -41,7 +41,7 @@ Antes de qualquer etapa, inclusive a identificação:
 1. **Limpeza.** Remova os caracteres de controle e os invisíveis de formatação, como escape ANSI, BOM e inversão de direção do texto. O TXT da sessão grava o texto já limpo.
 2. **Limite de tamanho.** Mais de 500 caracteres, contados depois da limpeza: M25, sem chamar a LLM. Com pergunta pendente, conta como tentativa inválida (ver "Tentativas inválidas").
 3. **Mascaramento antes da LLM.** O texto que vai para a LLM troca:
-   - o nome cadastrado, completo ou em partes com 3 letras ou mais, por `[NOME]`;
+   - o nome cadastrado, completo ou só o primeiro nome (com 3 letras ou mais), por `[NOME]`. O sobrenome sozinho não é mascarado, porque pode ser nome de peça, como "Correia" (decisão do usuário);
    - telefones no formato brasileiro, com ou sem DDD e +55, por `[TELEFONE]`;
    - CPF por `[CPF]`;
    - CNPJ por `[CNPJ]`;

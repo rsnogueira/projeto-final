@@ -87,7 +87,7 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 **Dados pessoais**
 - Nome e telefone são tratados pelo código, sem LLM.
 - Antes de qualquer chamada à LLM, o texto troca:
-  - o nome cadastrado, completo ou em partes, por `[NOME]`;
+  - o nome cadastrado, completo ou só o primeiro nome, por `[NOME]` (o sobrenome sozinho não é mascarado, porque pode ser nome de peça, como "Correia");
   - telefones no formato brasileiro (com ou sem DDD e +55) por `[TELEFONE]`;
   - CPF por `[CPF]`;
   - CNPJ por `[CNPJ]`;
