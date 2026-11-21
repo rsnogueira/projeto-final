@@ -30,6 +30,8 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M20 | o usuário não sabe responder à M8 ou à M9, ou esgotou as tentativas | `Sem essa informação não consigo identificar o veículo com segurança. Se souber outro dado do motor, como a cilindrada ou o código, me informe. Posso ajudar em algo mais?` | proposta |
 | M21 | telefone inválido | `O telefone precisa ter DDD e número, com 10 ou 11 dígitos. Poderia, por favor, me informar o seu telefone?` | proposta |
 | M22 | falha técnica (API fora do ar, erro HTTP, falha da LLM) | `Desculpe, não consegui concluir a consulta por uma falha técnica. Poderia tentar novamente em instantes?` | proposta |
+| M23 | ano com quantidade de algarismos diferente de 4 | `O ano de fabricação deve ter 4 algarismos, por exemplo 2008. Poderia, por favor, me informar o ano de fabricação?` | decisão do usuário, texto proposto |
+| M24 | coleta encerrada sem os dados obrigatórios ("não sei" ou 3 tentativas inválidas) | `Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?` | proposta |
 
 ## Como montar os textos
 
@@ -101,8 +103,19 @@ Responda cada pergunta da mensagem, na ordem em que aparece.
 
 - Obrigatórios: **modelo**, **ano de fabricação** e **peça**.
 - Opcionais: fabricante, motorização e combustível. Quando informados, entram na busca (`fabricante` e `combustivel` como filtros da API; a motorização pela regra de compatibilidade abaixo).
-- O ano precisa ter 4 dígitos ("2008"). Ano com 2 dígitos ("Frontier 08"), por extenso ou ambíguo conta como ausente: peça `o ano de fabricação`. Não suponha o século.
+- O ano precisa ter 4 algarismos ("2008") e estar escrito assim na mensagem do usuário.
+  - Ano com outra quantidade de algarismos ("Frontier 08"): M23. Não suponha o século.
+  - Ano ausente, por extenso ou ambíguo: peça `o ano de fabricação` (M6).
 - Dados já informados em mensagens anteriores da conversa continuam valendo. Não pergunte de novo.
+- **"Não sei"** em resposta à M6 ou à M23: M24. Registre `[DADO AUSENTE]` com o dado que faltou.
+- **Mais de um veículo:** a M18 vem antes da coleta. Cada veículo tem as suas peças; as peças citadas sem veículo valem para todos.
+
+### Depois de um veículo concluído
+
+Vale depois de M10 + M11, M7 ou M20 (decisão do usuário):
+- **Mensagem só com uma peça nova** ("e o pistão?"): reaproveita o veículo já identificado e responde só a M11 com a nova peça, sem nova busca.
+- **Modelo novo** ("e para o Kicks?"): começa outro veículo, reaproveita a peça e pede o ano (M6).
+- Motor e combustível escolhidos **nunca** passam de um veículo para outro.
 
 ### Fabricante e modelo
 
@@ -134,8 +147,25 @@ A mesma regra vale para a motorização informada no pedido (etapa 5) e para a r
 
 - **Resposta que identifica exatamente um item** (número ou texto pela regra de compatibilidade): siga com ele e registre a ambiguidade e a escolha nas pendências.
 - **Correção de dado do veículo** ("na verdade é 2010", "é o Versa"): atualize o dado e refaça a busca (etapa 5).
-- **"Não sei", "nenhum desses" ou equivalente:** M20. Registre a pendência `[AMBIGUIDADE]` como não resolvida. Se a resposta seguinte trouxer um atributo do motor, aplique a regra de compatibilidade à mesma lista; senão, trate como novo pedido.
-- **Outra resposta** (número fora da faixa, texto que casa com nenhum ou com vários itens): repita a pergunta com a mesma lista. Na **terceira** resposta inválida seguida, use M20.
+- **"Não sei", "nenhum desses" ou equivalente:** M20. Registre a pendência `[AMBIGUIDADE]` como não resolvida.
+  - Com outro veículo pendente, a M19 vem na mesma rodada e a lista se fecha.
+  - Sem veículo pendente, a lista fica aberta para **uma** mensagem: se ela trouxer um atributo do motor, aplique a regra de compatibilidade à mesma lista; senão, trate como novo pedido.
+
+### Tentativas inválidas (decisão do usuário)
+
+Enquanto há uma pergunta pendente (M6, M23, M8, M9 ou M18), **toda mensagem que não a responde conta como tentativa inválida**: número fora da faixa, texto que casa com nenhum ou com vários itens, pergunta aceitável, saudação, assunto fora do tema, mensagem incompreensível ou pedido novo.
+- O chatbot repete a pergunta pendente, sem responder à outra coisa.
+- Na **terceira** tentativa inválida seguida, o pedido se encerra:
+  - M20 nas listas de motor e de combustível;
+  - M24 na coleta de dados e na M18.
+- Não contam como tentativa:
+  - a correção de dado do veículo;
+  - o "não sei", que tem regra própria;
+  - a falha técnica.
+
+### Falha técnica (M22)
+
+O estado e os dados da conversa são mantidos. A próxima mensagem é tratada no mesmo estado, sem nova tentativa automática da consulta que falhou.
 
 ## Casos-limite
 
@@ -144,9 +174,9 @@ A mesma regra vale para a motorização informada no pedido (etapa 5) e para a r
    - motorização sem candidato compatível, inclusive quando a API devolve um candidato só: M7, com a motorização informada;
    - combustível inexistente: a API devolve `COMBUSTIVEL_NAO_ENCONTRADO`, e a resposta é M7 com o combustível informado.
    - Nunca descarte o dado informado em silêncio para mostrar outros candidatos.
-3. **Ano com 2 dígitos ou ambíguo:** peça o ano (M6). Nunca suponha o século.
+3. **Ano com outra quantidade de algarismos** ("08"): M23. **Ambíguo ou por extenso:** M6. Nunca suponha o século.
 4. **Correspondência de modelo com baixa confiança** (`CORRESPONDENCIA_PARCIAL_MODELO`, por exemplo "livina" casando "GRAND LIVINA"). Decisão do usuário na pendência P17:
    - **Se houver aplicações de confiança alta e de baixa:** use só as de alta. Tire dos candidatos as aplicações de baixa (`aplicacoes[].correspondencia.confianca`) e descarte o candidato que ficar sem aplicação. Refaça a lista de combustíveis pelas aplicações mantidas e decida o motor com o que sobrou. Registre a pendência `CORRESPONDENCIA_PARCIAL_MODELO` com as aplicações descartadas.
    - **Se todas forem de baixa:** siga com elas, registre a pendência e, na M10, use como `MODELO` a descrição normalizada da aplicação do candidato escolhido.
-5. **Mais de um veículo na mesma mensagem:** M18 com a lista dos veículos. Trate um por vez. Ao terminar o primeiro (M11, M7 ou M20), siga com o próximo usando M19 e a etapa 5. Várias peças para o mesmo veículo são coletadas juntas e aparecem juntas em M11.
-6. **Falha técnica** (API fora do ar, erro HTTP, resposta inválida da LLM): M22. Registre a falha nas pendências. Não responda de memória.
+5. **Mais de um veículo na mesma mensagem:** M18 com a lista dos veículos, **antes** de pedir qualquer dado que falte. Os itens usam o formato `{dados do veículo}` com o que o usuário informou. Trate um por vez: depois da escolha, colete o que faltar (M6) e siga a etapa 5. Ao terminar o primeiro (M11, M7 ou M20), siga com o próximo usando M19. Várias peças para o mesmo veículo são coletadas juntas e aparecem juntas em M11.
+6. **Falha técnica** (API fora do ar, erro HTTP, resposta inválida da LLM): M22. Registre a falha nas pendências e mantenha o estado. Não responda de memória.
