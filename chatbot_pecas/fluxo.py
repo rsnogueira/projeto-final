@@ -111,6 +111,10 @@ class Conversa:
         if self.estado == "COLETA" and self._pedido:
             for campo in self._pedido.faltantes():
                 self.pendencias.adicionar("DADO AUSENTE", f"{descrever_faltantes([campo])}: nunca informado")
+        elif self.estado in ("ESCOLHA_MOTOR", "ESCOLHA_COMBUSTIVEL"):
+            tipo = "motores" if self.estado == "ESCOLHA_MOTOR" else "combustíveis"
+            self.pendencias.adicionar("AMBIGUIDADE", f"{len(self._lista)} {tipo} candidatos para "
+                                                     f"{self._rotulo_busca()}; não resolvida (sessão encerrada)")
         return self.registro.fechar(self.pendencias.linhas())
 
     # --- apoio --------------------------------------------------------------------------------------------------

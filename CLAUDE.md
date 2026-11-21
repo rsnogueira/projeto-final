@@ -70,9 +70,11 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
 .venv\Scripts\python.exe -m orcamento_pecas servidor      # API em http://127.0.0.1:8000/docs
 .venv\Scripts\python.exe -m orcamento_pecas auditoria     # relatório JSON e Excel em saidas/auditoria/
 .venv\Scripts\python.exe -m orcamento_pecas revisao <arquivo.xlsx>   # resumo da revisão manual
+.venv\Scripts\python.exe -m chatbot_pecas                 # chatbot v2 (API no ar e $env:GEMINI_API_KEY definida)
+.venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também CHATBOT_TESTE_LLM_REAL=1)
 ```
 
-Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`).
+Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot v2 em `chatbot_pecas/`: `fluxo` (máquina de estados), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `__main__` (terminal); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
 
 ## Processo de trabalho do agente
 
