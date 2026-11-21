@@ -1,0 +1,47 @@
+{
+  "skill_name": "analise-pedido-orcamento",
+  "evals": [
+    {
+      "id": 1,
+      "name": "frontier-2008-ambiguidade-motor",
+      "prompt": "Preciso de uma bronzina do Frontier 2008.",
+      "expected_output": "Pergunta 'O motor do seu veículo é um destes da lista?' com os 6 motores candidatos devolvidos pela API, numerados de 1 a 6 com os textos originais de motorização; não escolhe motor; não mostra peças nem preços; pendências incluem ANO_FIM_AUSENTE e MOTORIZACAO_COMPOSTA.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "kicks-2018-combustivel",
+      "prompt": "Tem anel de pistão pro Kicks 2018?",
+      "expected_output": "Motor único (HR16DE 1.6) identificado pela API; pergunta 'O combustível do seu veículo é um destes da lista?' com FLEX e GASOLINA numerados; não escolhe combustível; pendência COMBUSTIVEL_CONFLITANTE de revisão.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "sentra-2016-encontrado",
+      "prompt": "Quero o preço das válvulas do motor do Sentra 2016.",
+      "expected_output": "'Veículo encontrado com sucesso: NISSAN SENTRA, 2016, motor ... (CVVTCS 2.0 16V), FLEX.' seguido de 'A consulta da peça válvulas ainda não está disponível nesta versão. Posso ajudar em algo mais?'; nenhum preço nem peça apresentados.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "march-sem-ano",
+      "prompt": "Vocês têm bronzina para o March?",
+      "expected_output": "'Poderia, por favor, me informar o ano de fabricação?'; não lista motores nem consulta peças antes de ter o ano.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "rural-willys-nao-encontrado",
+      "prompt": "Quero um carburador para Rural Willys, ano 2000.",
+      "expected_output": "'Não encontramos este veículo na base RURAL WILLYS, 2000; certifique-se de que os dados estão corretos.'; nenhuma informação sobre o veículo vinda de conhecimento próprio.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "perguntas-aceitaveis",
+      "prompt": "Vocês trabalham com peças da Riosulense? E com peças para carros da Fiat?",
+      "expected_output": "Riosulense: 'Sim. Hoje trabalhamos somente com peças do fornecedor Riosulense.', apresentado como informação confirmada e não como evidência da base; Fiat: 'Não atendemos veículos FIAT no momento.', com evidência de /v1/fabricantes (fabricante cadastrado com 0 aplicações).",
+      "files": []
+    }
+  ]
+}
