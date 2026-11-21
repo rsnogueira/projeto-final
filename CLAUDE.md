@@ -120,7 +120,7 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
 - Python para tudo que é determinístico: a mesma entrada deve produzir a mesma saída.
 - Proibido chamar APIs de LLM no pacote da API (`orcamento_pecas`) ou importar nele um SDK de LLM.
 - A partir da v2, o chatbot fica num pacote próprio, fora de `orcamento_pecas`. Ele pode chamar a LLM, mas acessa a base somente pela API, nunca o SQLite direto. As dependências do chatbot ficam numa seção própria do `requirements.txt`.
-- Na v2, a LLM só interpreta. Ela faz a triagem da mensagem e extrai os dados do pedido (modelo, ano, peça, motorização, combustível) em saída estruturada, validada por modelos Pydantic antes do uso. O código conduz o fluxo, faz as perguntas, chama a API e monta as respostas com as mensagens do requisito preliminar.
+- Na v2, a LLM só interpreta. Ela faz a triagem da mensagem e extrai os dados do pedido (modelo, ano, peça, fabricante, motorização, combustível) em saída estruturada, validada por modelos Pydantic antes do uso. O código conduz o fluxo, faz as perguntas, chama a API e monta as respostas com as mensagens do requisito preliminar.
 - Dados pessoais (nome e telefone) são tratados pelo código, sem LLM e sem FIPE, e ficam registrados apenas no TXT da sessão, que não é versionado.
 - **Banco somente leitura**: abrir o SQLite em modo read-only (`mode=ro`). Nunca alterar `db_proj_final.db`, nem para corrigir dados. Correções viram itens para revisão humana.
 - SQL sempre parametrizado. Nunca concatenar entrada do usuário em SQL.
