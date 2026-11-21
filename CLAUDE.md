@@ -24,7 +24,7 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
 ### v2 — Chatbot: prova de conceito no terminal (requisitos em detalhamento)
 - Prova de conceito cuja interface é o terminal, executada localmente pelo `.venv` (ver "Ambiente do projeto"). O chatbot consome a API da v1 por HTTP, com a API no ar.
 - Requisito obrigatório: o fluxo de conversa de `Documentacao/requisito/requisito_preliminar_chatbot.txt`, das boas-vindas e da identificação do usuário (nome e telefone) até "veículo encontrado com sucesso". As mensagens do requisito são usadas com a ortografia corrigida.
-- A skill do projeto é a referência do comportamento. Criá-la é a primeira etapa da v2, antes do código do chatbot (ver "Uso das skills").
+- A skill do projeto (`.claude/skills/analise-pedido-orcamento/`) é a referência do comportamento: fluxo, mensagens fixas e pendências (ver "Uso das skills").
 - Alcance: a v2 usa a API só para identificar o veículo (motorizações e combustíveis). A peça desejada é coletada, por ser dado obrigatório, mas a busca de peças e o orçamento ficam para a v3.
 - Perguntas aceitáveis:
   - fabricante e modelo: respondidas com os dados da API;
@@ -99,10 +99,20 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
   - Antes de declarar concluído: `superpowers:verification-before-completion`
   - Fim de funcionalidade relevante: `superpowers:requesting-code-review`
 - **Skill do projeto para análise dos pedidos de orçamento**:
-  - Será criada com `skill-creator:skill-creator`, em `.claude/skills/`. Ainda não existe: criá-la é a primeira etapa da v2, antes do código do chatbot.
-  - É mantida como referência permanente: **toda tarefa do projeto a segue como guia**, inclusive a implementação do chatbot da v2. Ela concentra o procedimento completo de análise: triagem da mensagem, perguntas aceitáveis, interpretação do pedido, perguntas complementares, identificação do motor, busca de peças, evidências e auditoria, alinhados ao fluxo de conversa do requisito preliminar.
+  - Fica em `.claude/skills/analise-pedido-orcamento/` e foi criada com `skill-creator:skill-creator`.
+    - Os cenários de avaliação ficam em `evals/evals.json`.
+    - Os resultados das rodadas ficam em `saidas/skill-evals/`, que não é versionada.
+    - `tests/test_skill_projeto.py` valida a estrutura e o catálogo de mensagens.
+  - É mantida como referência permanente: **toda tarefa do projeto a segue como guia**, inclusive a implementação do chatbot da v2. Ela concentra o procedimento completo de análise, alinhado ao fluxo de conversa do requisito preliminar:
+    - triagem da mensagem;
+    - perguntas aceitáveis;
+    - interpretação do pedido;
+    - perguntas complementares;
+    - identificação do motor;
+    - busca de peças (a partir da v3);
+    - evidências e auditoria.
   - Mudanças nela são feitas via `skill-creator:skill-creator`, com plano aprovado.
-  - Enquanto ela não existir, valem as regras deste arquivo. Não improvisar o procedimento de análise.
+  - Não improvisar o procedimento de análise. O que a skill não cobrir vira pergunta ao usuário ou mudança na skill.
 - Em caso de conflito: pedido direto do usuário > este CLAUDE.md > skills.
 
 ## Regras de engenharia
