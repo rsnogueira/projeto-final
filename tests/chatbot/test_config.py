@@ -9,8 +9,9 @@ from chatbot_pecas.erros import ConfiguracaoInvalida
 
 
 def test_chave_obrigatoria():
-    with pytest.raises(ConfiguracaoInvalida, match="GEMINI_API_KEY"):
+    with pytest.raises(ConfiguracaoInvalida, match="GEMINI_API_KEY") as erro:
         carregar_configuracao({})
+    assert "Read-Host" in str(erro.value)  # nunca sugerir a chave escrita no comando (vai para o histórico)
     with pytest.raises(ConfiguracaoInvalida, match="GEMINI_API_KEY"):
         carregar_configuracao({"GEMINI_API_KEY": "   "})
 

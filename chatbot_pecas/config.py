@@ -29,7 +29,8 @@ def carregar_configuracao(ambiente: Mapping[str, str]) -> Configuracao:
     if not chave:
         raise ConfiguracaoInvalida(
             f"Defina a variável de ambiente {VARIAVEL_CHAVE} com a chave da API do Gemini "
-            f"(PowerShell: $env:{VARIAVEL_CHAVE} = \"...\")."
+            f"(PowerShell: $env:{VARIAVEL_CHAVE} = Read-Host \"Chave do Gemini\"; assim a chave não vai para o "
+            f"histórico de comandos)."
         )
     saida = Path(ambiente.get("CHATBOT_SAIDA") or SAIDA_PADRAO)
     url_api = (ambiente.get("ORCAMENTO_API_URL") or URL_API_PADRAO).strip().rstrip("/")
