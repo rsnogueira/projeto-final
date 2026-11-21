@@ -1,10 +1,12 @@
-"""Fixtures do chatbot: a API v1 em processo (TestClient) como transporte, sem rede."""
+"""Fixtures do chatbot: a API v1 em processo (TestClient) como transporte, sem rede, e a fábrica de conversas."""
 
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
+from apoio_chatbot import IDENTIFICACAO, InterpretadorFalso
 from fastapi.testclient import TestClient
 
 from chatbot_pecas.erros import FalhaTecnica
@@ -40,3 +42,23 @@ def transporte_falho():
         raise FalhaTecnica(f"falha simulada em {caminho}")
 
     return transporte
+
+
+@pytest.fixture
+def nova_conversa(tmp_path: Path, transporte_api):
+    """Fábrica de conversas; por padrão já identificadas (M1, M2, identificação e M3 consumidos)."""
+    from chatbot_pecas.api import ClienteApi
+    from chatbot_pecas.fluxo import Conversa
+    from chatbot_pecas.registro import Registro
+
+    def fabrica(roteiro: dict, transporte=None, confirmador=None, identificar: bool = True):
+        interpretador = InterpretadorFalso(roteiro)
+        conversa = Conversa(interpretador, ClienteApi(transporte or transporte_api),
+                            Registro(tmp_path / "chat", agora=lambda: datetime(2026, 11, 21, 10, 0, 0)), confirmador)
+        conversa.interpretador_falso = interpretador
+        if identificar:
+            conversa.iniciar()
+            conversa.responder(IDENTIFICACAO)
+        return conversa
+
+    return fabrica

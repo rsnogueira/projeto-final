@@ -7,7 +7,7 @@ from importlib.metadata import packages_distributions, version
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-LOCAIS = {"orcamento_pecas", "chatbot_pecas", "tests", "conftest"}
+LOCAIS = {"orcamento_pecas", "chatbot_pecas", "tests", "conftest", "apoio_chatbot"}
 
 
 def _normalizar(nome: str) -> str:

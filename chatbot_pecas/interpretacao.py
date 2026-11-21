@@ -12,7 +12,7 @@ from chatbot_pecas.erros import FalhaTecnica
 
 
 class PerguntaAceitavel(BaseModel):
-    tipo: Literal["fornecedor", "fabricante_ou_fornecedor", "modelo", "tipo_de_pergunta"]
+    tipo: Literal["fornecedor", "fabricante", "fabricante_ou_fornecedor", "modelo", "tipo_de_pergunta"]
     nome: str | None
 
 
@@ -53,8 +53,9 @@ Regras:
   pedido (pede peça ou orçamento), pergunta (fornecedor, fabricante, modelo atendido ou tipo de pergunta atendida),
   saudacao (oi, obrigado), nao_sei (o usuário diz que não sabe o que foi perguntado), correcao (corrige um dado já
   informado, como "na verdade é 2010"), fora_do_tema (assunto que não é peça de motor), outra.
-- perguntas: uma por pergunta aceitável; "trabalham com X?" ou "peças da X?" sem dizer se X é marca de carro ou
-  fornecedor de peças é fabricante_ou_fornecedor; nome = o X como escrito.
+- perguntas: uma por pergunta aceitável; nome = o X como escrito. "Carros", "veículos" ou "modelos da X" é
+  fabricante; "fornecedor X" é fornecedor; "trabalham com X?" ou "peças da X?", sem dizer se X é marca de carro ou
+  fornecedor de peças, é fabricante_ou_fornecedor; "atendem o modelo Y?" é modelo.
 - O contexto informa o estado da conversa e os dados já coletados; use-o só para entender respostas curtas.
 """
 
