@@ -1,0 +1,69 @@
+"""InterpretadorGemini com um cliente falso (sem rede): saída estruturada, falhas e configuração enviada."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from chatbot_pecas.erros import FalhaTecnica
+from chatbot_pecas.interpretacao import PROMPT_SISTEMA, Interpretacao, InterpretadorGemini, VeiculoPedido
+
+CHAVE = "segredo-123"
+
+
+def _interpretacao() -> Interpretacao:
+    return Interpretacao(compreensivel=True, intencao="pedido", perguntas=[],
+                         veiculos=[VeiculoPedido(modelo="Frontier", ano="2008", motorizacao=None, combustivel=None,
+                                                 pecas=["bronzina"])],
+                         pecas_gerais=[])
+
+
+class _Modelos:
+    def __init__(self, resposta=None, erro: Exception | None = None):
+        self.resposta, self.erro, self.chamadas = resposta, erro, []
+
+    def generate_content(self, **kwargs):
+        self.chamadas.append(kwargs)
+        if self.erro:
+            raise self.erro
+        return self.resposta
+
+
+def _interpretador(modelos: _Modelos) -> InterpretadorGemini:
+    return InterpretadorGemini(CHAVE, "modelo-x", cliente=SimpleNamespace(models=modelos))
+
+
+def test_parsed_devolvido():
+    esperado = _interpretacao()
+    modelos = _Modelos(SimpleNamespace(parsed=esperado, text=None))
+    assert _interpretador(modelos).interpretar("bronzina do Frontier 2008", "estado=LIVRE") == esperado
+
+
+def test_texto_json_quando_parsed_none():
+    esperado = _interpretacao()
+    modelos = _Modelos(SimpleNamespace(parsed=None, text=esperado.model_dump_json()))
+    assert _interpretador(modelos).interpretar("bronzina do Frontier 2008", "estado=LIVRE") == esperado
+
+
+def test_json_invalido_vira_falha():
+    with pytest.raises(FalhaTecnica):
+        _interpretador(_Modelos(SimpleNamespace(parsed=None, text="isto não é json"))).interpretar("x", "estado=LIVRE")
+
+
+def test_excecao_do_sdk_vira_falha_sem_chave():
+    modelos = _Modelos(erro=RuntimeError(f"erro na URL ...?key={CHAVE}"))
+    with pytest.raises(FalhaTecnica) as erro:
+        _interpretador(modelos).interpretar("x", "estado=LIVRE")
+    assert CHAVE not in str(erro.value)
+
+
+def test_config_enviada():
+    modelos = _Modelos(SimpleNamespace(parsed=_interpretacao(), text=None))
+    _interpretador(modelos).interpretar("bronzina do Frontier 2008", "estado=LIVRE; dados={}")
+    chamada = modelos.chamadas[0]
+    assert chamada["model"] == "modelo-x"
+    assert "estado=LIVRE; dados={}" in chamada["contents"] and "bronzina do Frontier 2008" in chamada["contents"]
+    config = chamada["config"]
+    assert config.temperature == 0
+    assert config.response_schema is Interpretacao
+    assert config.response_mime_type == "application/json"
+    assert config.system_instruction == PROMPT_SISTEMA

@@ -6,4 +6,5 @@ pythonpath = ["."]
 addopts = "-ra --strict-markers"
 markers = [
     "base_real: testes de validação controlada contra Database/SQLite/db_proj_final.db (somente leitura)",
+    "llm_real: chamada real ao Gemini; só roda com GEMINI_API_KEY e CHATBOT_TESTE_LLM_REAL=1",
 ]

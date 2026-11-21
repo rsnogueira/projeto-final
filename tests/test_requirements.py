@@ -28,20 +28,38 @@ def _requisitos() -> dict[str, tuple[str, str]]:
     return requisitos
 
 
+# Pacotes de namespace: vários pacotes sob o mesmo nome de topo (ex.: google-genai e google-auth em "google").
+# Resolvidos pelo submódulo, para não exigir no requirements.txt as dependências indiretas do mesmo namespace.
+NAMESPACES = {"google.genai": "google-genai"}
+
+
 def _distribuicoes_importadas() -> set[str]:
     modulos: set[str] = set()
+    de_namespace: set[str] = set()
+
+    def registrar(nome: str) -> bool:
+        for namespace, distribuicao in NAMESPACES.items():
+            if nome == namespace or nome.startswith(f"{namespace}."):
+                de_namespace.add(distribuicao)
+                return True
+        return False
+
     for pasta in ("orcamento_pecas", "chatbot_pecas", "tests"):
         for arquivo in (RAIZ / pasta).rglob("*.py"):
             for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
                 if isinstance(no, ast.Import):
-                    modulos.update(alias.name.split(".")[0] for alias in no.names)
+                    modulos.update(alias.name.split(".")[0] for alias in no.names if not registrar(alias.name))
                 elif isinstance(no, ast.ImportFrom) and no.module and no.level == 0:
+                    if registrar(no.module):
+                        continue
+                    if all(registrar(f"{no.module}.{alias.name}") for alias in no.names):
+                        continue  # ex.: from google import genai
                     modulos.add(no.module.split(".")[0])
     terceiros = {m for m in modulos if m not in sys.stdlib_module_names and m not in LOCAIS}
     mapa = packages_distributions()
     sem_distribuicao = sorted(m for m in terceiros if m not in mapa)
     assert not sem_distribuicao, f"módulos importados sem distribuição instalada: {sem_distribuicao}"
-    return {_normalizar(d) for m in terceiros for d in mapa[m]}
+    return {_normalizar(d) for m in terceiros for d in mapa[m]} | {_normalizar(d) for d in de_namespace}
 
 
 def test_todo_import_de_terceiros_esta_no_requirements():
