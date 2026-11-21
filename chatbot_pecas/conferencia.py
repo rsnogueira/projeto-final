@@ -58,30 +58,45 @@ def _base(caractere: str) -> str:
     return (decomposto[0] if decomposto else caractere).upper()
 
 
-def _substituir_nome(texto: str, nome: str) -> str:
-    alvo = normalizar(nome)
+def _substituir_termo(texto: str, termo: str, marcador: str) -> str:
+    """Troca o termo (palavra inteira, sem diferenciar maiúsculas e acentos) pelo marcador."""
+    alvo = normalizar(termo)
     if not alvo:
         return texto
     bases = "".join(_base(c) for c in texto)  # mesmo comprimento do texto original
     padrao = re.compile(rf"(?<![A-Z0-9]){re.escape(alvo).replace(r'\ ', r'\s+')}(?![A-Z0-9])")
     partes, inicio = [], 0
     for achado in padrao.finditer(bases):
-        partes += [texto[inicio:achado.start()], "[NOME]"]
+        partes += [texto[inicio:achado.start()], marcador]
         inicio = achado.end()
     return "".join(partes) + texto[inicio:]
 
 
 _SEQUENCIA_DIGITOS = re.compile(r"\+?\(?\d[\d\s().\-]{6,}\d")
+# Padrões de dados pessoais, aplicados nesta ordem (o mais específico primeiro). Ano (4 dígitos), cilindrada (2.5),
+# válvulas (16V) e códigos de motor não casam com nenhum deles.
+_DADOS_PESSOAIS = (
+    (re.compile(r"(?<![\d./])\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?![\d./])"), "[CNPJ]"),
+    (re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+"), "[EMAIL]"),
+    (re.compile(r"(?<![\d.])\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?![\d.])"), "[CPF]"),
+    (re.compile(r"(?<![\d.])(?:\+?55[\s.\-]?)?(?:\(\d{2}\)|\d{2})[\s.\-]?9?\d{4}[\s.\-]?\d{4}(?![\d.])"), "[TELEFONE]"),
+)
 
 
 def mascarar(texto: str, nome: str | None, telefone: str | None) -> str:
-    """Troca o nome e o telefone já coletados por [NOME] e [TELEFONE]; outras sequências de dígitos ficam."""
+    """Texto que vai à LLM: telefone e nome cadastrados (completo e em partes de 3 letras ou mais), CNPJ, e-mail,
+    CPF e qualquer telefone viram marcadores. O TXT da sessão guarda o texto sem máscara."""
     if telefone:
         def troca(achado: re.Match[str]) -> str:
             digitos = re.sub(r"\D", "", achado.group(0))
             return "[TELEFONE]" if digitos.endswith(telefone) else achado.group(0)
 
         texto = _SEQUENCIA_DIGITOS.sub(troca, texto)
+    for padrao, marcador in _DADOS_PESSOAIS:
+        texto = padrao.sub(marcador, texto)
     if nome:
-        texto = _substituir_nome(texto, nome)
+        texto = _substituir_termo(texto, nome, "[NOME]")
+        for parte in normalizar(nome).split():
+            if sum(c.isalpha() for c in parte) >= 3:
+                texto = _substituir_termo(texto, parte, "[NOME]")
     return texto

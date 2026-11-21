@@ -33,6 +33,14 @@ def test_longa_na_identificacao(nova_conversa):
     assert conversa.estado == "IDENTIFICACAO"
 
 
+def test_cpf_nao_vai_para_llm(nova_conversa):
+    mascarado = "meu CPF é [CPF], quero bronzina do Frontier 2008"
+    conversa = nova_conversa({mascarado: interp(veiculos=[veic("Frontier", "2008", pecas=["bronzina"])])})
+    conversa.responder("meu CPF é 123.456.789-00, quero bronzina do Frontier 2008")
+    enviado = " ".join(texto + contexto for texto, contexto in conversa.interpretador_falso.chamadas)
+    assert "123.456" not in enviado and "[CPF]" in enviado
+
+
 def test_tres_longas_na_lista_m20(nova_conversa):
     conversa = nova_conversa({FRONTIER: interp(veiculos=[veic("Frontier", "2008", pecas=["bronzina"])])})
     conversa.responder(FRONTIER)

@@ -40,3 +40,41 @@ def test_mascarar_nome_e_telefone():
 
 def test_mascarar_sem_dados_nao_muda():
     assert mascarar("bronzina do Frontier 2008", None, None) == "bronzina do Frontier 2008"
+
+
+NOME, TELEFONE = "Ana Exemplo", "11900000000"
+
+
+def test_nome_parcial():
+    assert mascarar("sou a Ana, quero bronzina", NOME, TELEFONE) == "sou a [NOME], quero bronzina"
+
+
+def test_sobrenome():
+    assert mascarar("Exemplo aqui", NOME, TELEFONE) == "[NOME] aqui"
+
+
+def test_cpf_formatado_e_sem_formato():
+    assert mascarar("CPF 123.456.789-00", None, None) == "CPF [CPF]"
+    assert mascarar("cpf 12345678900 ok", None, None) == "cpf [CPF] ok"
+
+
+def test_cnpj():
+    assert mascarar("CNPJ 12.345.678/0001-90", None, None) == "CNPJ [CNPJ]"
+
+
+def test_email():
+    assert mascarar("escreva para ana.exemplo@x.com.br", None, None) == "escreva para [EMAIL]"
+
+
+def test_telefone_internacional():
+    assert mascarar("ligue +55 (21) 98888-7777", None, None) == "ligue [TELEFONE]"
+    assert mascarar("ou 21 3333-4444", None, None) == "ou [TELEFONE]"
+
+
+def test_telefone_cadastrado_sem_formato():
+    assert mascarar("meu número 11900000000", NOME, TELEFONE) == "meu número [TELEFONE]"
+
+
+def test_veiculo_intacto():
+    texto = "bronzina do Frontier 2008 YD25ETI 2.5 16V, anos 2008 2010 2012"
+    assert mascarar(texto, NOME, TELEFONE) == texto
