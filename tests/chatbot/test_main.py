@@ -93,6 +93,16 @@ def test_chave_nunca_no_txt(tmp_path, transporte_api):
     assert not any(CHAVE in s for s in saidas)
 
 
+@pytest.mark.base_real
+def test_bom_da_entrada_removido(tmp_path, transporte_api):
+    """PowerShell, ao enviar texto por pipe a um programa, prefixa a 1ª linha com BOM (U+FEFF)."""
+    main(ambiente=_ambiente(tmp_path), saida=lambda texto: None, entrada=_entrada(f"﻿{IDENTIFICACAO}", "sair"),
+         transporte=transporte_api, interpretador=InterpretadorFalso({}))
+    txt = _txt(tmp_path)
+    assert "﻿" not in txt
+    assert f"Usuário: {IDENTIFICACAO}" in txt
+
+
 def test_main_reconfigura_utf8(monkeypatch):
     class Fluxo:
         def __init__(self):

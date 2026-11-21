@@ -47,7 +47,7 @@ def main(argv: Sequence[str] | None = None, *, entrada: Callable[[str], str] = i
             saida(f"Chatbot: {mensagem}")
         while True:
             try:
-                texto = entrada("Você: ")
+                texto = entrada("Você: ").lstrip("﻿")  # BOM que o PowerShell põe ao enviar texto por pipe
             except EOFError:
                 break
             if texto.strip().lower() == "sair":
