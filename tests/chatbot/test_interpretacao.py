@@ -82,4 +82,34 @@ def test_cliente_real_com_tempo_limite(monkeypatch):
     monkeypatch.setattr(genai, "Client", ClienteFalso)
     InterpretadorGemini(CHAVE, "modelo-x")
     assert recebidos["api_key"] == CHAVE
-    assert recebidos["http_options"].timeout == 30_000
+    assert recebidos["http_options"].timeout == 20_000
+
+
+def test_cliente_real_repete_falhas_passageiras(monkeypatch):
+    """A biblioteca só repete chamadas com retry_options; sem isso, um 503 passageiro já vira M22."""
+    from google import genai
+
+    recebidos = {}
+
+    class ClienteFalso:
+        def __init__(self, **kwargs):
+            recebidos.update(kwargs)
+            self.models = None
+
+    monkeypatch.setattr(genai, "Client", ClienteFalso)
+    InterpretadorGemini(CHAVE, "modelo-x")
+    repeticao = recebidos["http_options"].retry_options
+    assert repeticao.attempts == 3
+    assert (repeticao.initial_delay, repeticao.max_delay) == (1.0, 8.0)
+    assert sorted(repeticao.http_status_codes) == [408, 429, 500, 502, 503, 504]
+
+
+def test_falha_traz_codigo_e_status_sem_a_chave():
+    from google.genai import errors
+
+    erro = errors.ServerError(503, {"error": {"code": 503, "status": "UNAVAILABLE",
+                                              "message": f"overloaded ?key={CHAVE}"}})
+    with pytest.raises(FalhaTecnica) as falha:
+        _interpretador(_Modelos(erro=erro)).interpretar("x", "estado=LIVRE")
+    assert str(falha.value) == "falha na chamada ao Gemini (ServerError 503 UNAVAILABLE)"
+    assert CHAVE not in str(falha.value)

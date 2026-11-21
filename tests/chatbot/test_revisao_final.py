@@ -145,6 +145,26 @@ def test_i6_pedido_novo_depois_da_m20(nova_conversa, transporte_api):
     assert respostas and "YD25" not in respostas[0] and "M9T" not in respostas[0]
 
 
+# --- sessão 5: resposta negativa à lista sem depender da LLM -----------------------------------------------------
+
+@pytest.mark.parametrize("negativa", ["não", "Não.", "nenhum", "Nenhum desses!", "nenhuma delas", "não sei"])
+def test_negativa_na_lista_de_motor_vira_m20_sem_llm(nova_conversa, negativa):
+    conversa = nova_conversa({FRONTIER: interp(veiculos=[veic("Frontier", "2008", pecas=["bronzina"])])})
+    conversa.responder(FRONTIER)
+    chamadas = len(conversa.interpretador_falso.chamadas)
+    assert conversa.responder(negativa) == [M["M20"]]
+    assert len(conversa.interpretador_falso.chamadas) == chamadas
+
+
+def test_negativa_na_lista_de_combustivel_vira_m20_sem_llm(nova_conversa):
+    texto = "Tem anel de pistão pro Kicks 2018?"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Kicks", "2018", pecas=["anel de pistão"])])})
+    assert conversa.responder(texto)[0].startswith(M["M9"])
+    chamadas = len(conversa.interpretador_falso.chamadas)
+    assert conversa.responder("nenhum desses") == [M["M20"]]
+    assert len(conversa.interpretador_falso.chamadas) == chamadas
+
+
 # --- I7: peça que não é de motor ----------------------------------------------------------------------------------
 
 def test_i7_fora_do_tema_com_veiculo_recebe_m5(nova_conversa):

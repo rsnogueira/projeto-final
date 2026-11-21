@@ -25,6 +25,12 @@ A sessão termina com `sair`, Ctrl+Z seguido de Enter (fim da entrada) ou Ctrl+C
 
 Na partida, o chatbot confere a chave e chama `GET /v1/saude`. Se faltar a chave ou a API não responder, ele explica o que falta e termina com código 1, sem abrir sessão.
 
+## Falhas do Gemini
+
+- **Falhas passageiras são repetidas:** os códigos 408, 429, 500, 502, 503 e 504 (sobrecarga, cota momentânea) têm até 3 tentativas, com espera crescente de 1 a 8 s, e cada tentativa tem tempo limite de 20 s.
+- **Se todas falharem:** o chatbot responde a M22 e mantém a conversa. O TXT registra `[FALHA]` com o tipo, o código e o status, por exemplo `falha na chamada ao Gemini (ServerError 503 UNAVAILABLE)`, sem a chave e sem a mensagem original do servidor.
+- **Respostas negativas às listas** de motor e de combustível ("não", "nenhum desses", "não sei") são reconhecidas pelo código e recebem a M20 sem chamar o Gemini.
+
 ## Variáveis de ambiente
 
 | Variável | Obrigatória | Padrão |

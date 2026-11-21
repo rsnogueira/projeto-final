@@ -60,7 +60,9 @@ Regras:
 """
 
 
-TEMPO_LIMITE_MS = 30_000  # por chamada ao Gemini
+TEMPO_LIMITE_MS = 20_000  # por tentativa de chamada ao Gemini
+TENTATIVAS = 3  # a biblioteca só repete com retry_options; sem isso, um 503 passageiro já vira M22
+CODIGOS_PASSAGEIROS = [408, 429, 500, 502, 503, 504]
 
 
 class InterpretadorGemini:
@@ -71,8 +73,12 @@ class InterpretadorGemini:
             from google import genai
             from google.genai import types
 
-            # sem tempo limite, o httpx do SDK espera para sempre e a M22 nunca chega
-            cliente = genai.Client(api_key=chave, http_options=types.HttpOptions(timeout=TEMPO_LIMITE_MS))
+            # tempo limite: sem ele, o httpx da biblioteca espera para sempre e a M22 nunca chega;
+            # repetição: falhas passageiras do servidor (sobrecarga, cota momentânea) são tentadas de novo
+            repeticao = types.HttpRetryOptions(attempts=TENTATIVAS, initial_delay=1.0, max_delay=8.0,
+                                               http_status_codes=CODIGOS_PASSAGEIROS)
+            cliente = genai.Client(api_key=chave, http_options=types.HttpOptions(timeout=TEMPO_LIMITE_MS,
+                                                                                 retry_options=repeticao))
         self._cliente = cliente
         self._modelo = modelo
 
@@ -88,8 +94,10 @@ class InterpretadorGemini:
         try:
             resposta = self._cliente.models.generate_content(
                 model=self._modelo, contents=f"{contexto}\n\nMensagem do usuário: {texto}", config=config)
-        except Exception as erro:  # o SDK levanta vários tipos; a mensagem pode conter dados da requisição
-            raise FalhaTecnica(f"falha na chamada ao Gemini ({type(erro).__name__})") from None
+        except Exception as erro:  # o SDK levanta vários tipos; a MENSAGEM pode conter dados da requisição
+            codigo, status = getattr(erro, "code", None), getattr(erro, "status", None)  # ex.: 503 UNAVAILABLE
+            detalhe = " ".join(str(p) for p in (type(erro).__name__, codigo, status) if p)
+            raise FalhaTecnica(f"falha na chamada ao Gemini ({detalhe})") from None
         if isinstance(getattr(resposta, "parsed", None), Interpretacao):
             return resposta.parsed
         try:

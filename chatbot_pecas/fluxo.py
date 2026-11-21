@@ -32,6 +32,9 @@ ALERTAS_NAO_ENCONTRADO = ("MODELO_NAO_ENCONTRADO", "ANO_FORA_DO_INTERVALO", "COM
 LIMITE_TENTATIVAS = 3
 LIMITE_MENSAGEM = 500  # caracteres, depois da limpeza; acima disso, M25 sem chamar a LLM
 ESTADOS_DE_LISTA = ("ESCOLHA_VEICULO", "ESCOLHA_MOTOR", "ESCOLHA_COMBUSTIVEL")
+# Respostas negativas às listas de motor e de combustível, reconhecidas pelo código (M20 sem chamar a LLM)
+RESPOSTAS_NEGATIVAS = {"NAO", "NAO SEI", "SEI LA", "NENHUM", "NENHUMA", "NENHUM DESSES", "NENHUMA DESSAS",
+                       "NENHUM DELES", "NENHUMA DELAS", "NAO E NENHUM DESSES", "NAO E NENHUMA DESSAS"}
 
 
 class ConfirmadorVeiculo(Protocol):
@@ -489,6 +492,10 @@ class Conversa:
             if not 0 <= indice < len(itens):
                 return self._invalida()
             return self._escolher(indice)
+        if self.estado in ("ESCOLHA_MOTOR", "ESCOLHA_COMBUSTIVEL"):
+            resposta = " ".join(re.sub(r"[^\w\s]", " ", normalizar(texto)).split())
+            if resposta in RESPOSTAS_NEGATIVAS:  # "não", "nenhum desses", "não sei": M20 sem depender da LLM
+                return self._desistir()
         if self.estado == "ESCOLHA_MOTOR":
             if re.search(r"(?<!\d)\d{4}(?!\d)", texto):  # um ano na mensagem indica correção: a LLM decide
                 return None
