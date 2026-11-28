@@ -88,3 +88,58 @@ def test_urllib_conexao_recusada_vira_falha():
         porta = s.getsockname()[1]
     with pytest.raises(FalhaTecnica):
         transporte_urllib(f"http://127.0.0.1:{porta}", tempo_limite=2)("/v1/saude", {})
+
+
+# --- POST (fase realizar_pedido) ------------------------------------------------------------------------------
+
+def test_pecas_faz_post_com_os_codigos():
+    recebidos = []
+
+    def transporte(caminho, parametros, corpo=None):
+        recebidos.append((caminho, dict(parametros), corpo))
+        return 200, {"dados": []}
+
+    ClienteApi(transporte).pecas([34568, 34569])
+    ClienteApi(transporte).saude()
+    assert recebidos == [("/v1/veiculos/pecas", {}, {"codigos_aplicacao": [34568, 34569]}),
+                         ("/v1/saude", {}, None)]
+
+
+def test_pecas_status_de_erro_vira_falha():
+    with pytest.raises(FalhaTecnica):
+        ClienteApi(lambda caminho, parametros, corpo=None: (404, {"detail": "x"})).pecas([1])
+
+
+class _HandlerPost(BaseHTTPRequestHandler):
+    def do_POST(self):  # noqa: N802 (nome exigido pela stdlib)
+        bruto = self.rfile.read(int(self.headers["Content-Length"]))
+        corpo = json.dumps({"metodo": "POST", "tipo": self.headers["Content-Type"],
+                            "corpo": json.loads(bruto.decode("utf-8"))}, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def log_message(self, *args):
+        pass
+
+
+def test_urllib_post_envia_json():
+    servidor = HTTPServer(("127.0.0.1", 0), _HandlerPost)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    try:
+        status, corpo = transporte_urllib(f"http://127.0.0.1:{servidor.server_port}")(
+            "/v1/veiculos/pecas", {}, {"codigos_aplicacao": [34568], "texto": "válvula"})
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+    assert status == 200
+    assert corpo == {"metodo": "POST", "tipo": "application/json; charset=utf-8",
+                     "corpo": {"codigos_aplicacao": [34568], "texto": "válvula"}}
+
+
+@pytest.mark.base_real
+def test_pecas_do_sentra_pela_api(transporte_api):
+    resposta = ClienteApi(transporte_api).pecas([34568, 34569, 34570])
+    assert len(resposta["dados"]) == 10
+    assert transporte_api.chamadas[-1] == ("/v1/veiculos/pecas", {"codigos_aplicacao": [34568, 34569, 34570]})

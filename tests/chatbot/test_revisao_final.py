@@ -28,10 +28,10 @@ class TransporteControlado:
         self.base = base
         self.falhar_quando = None
 
-    def __call__(self, caminho, parametros):
+    def __call__(self, caminho, parametros, corpo=None):
         if self.falhar_quando and self.falhar_quando(caminho, parametros):
             raise FalhaTecnica(f"falha simulada em {caminho}")
-        return self.base(caminho, parametros)
+        return self.base(caminho, parametros, corpo)
 
 
 def _pendencias(conversa) -> list[str]:

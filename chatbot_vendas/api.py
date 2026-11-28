@@ -1,26 +1,38 @@
-"""Cliente da API v1 (somente GET), com transporte injetável: urllib em produção, TestClient nos testes."""
+"""Cliente da API v1 (GET e o POST de peças), com transporte injetável: urllib em produção, TestClient nos testes."""
 
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, Protocol
 
 from chatbot_vendas.erros import FalhaTecnica
 
-Transporte = Callable[[str, Mapping[str, str | int]], tuple[int, Any]]
+
+
+class Transporte(Protocol):
+    """GET com `parametros` na URL; com `corpo` (JSON), POST. O GET é chamado sem o corpo."""
+
+    def __call__(self, caminho: str, parametros: Mapping[str, str | int],
+                 corpo: Any | None = None) -> tuple[int, Any]: ...
 
 
 def transporte_urllib(url_base: str, tempo_limite: float = 10.0) -> Transporte:
-    """GET em url_base + caminho. Status de erro HTTP é devolvido; rede ou JSON inválido levantam FalhaTecnica."""
+    """GET (ou POST, com corpo) em url_base + caminho. Status de erro HTTP é devolvido; rede ou JSON inválido
+    levantam FalhaTecnica."""
 
-    def transporte(caminho: str, parametros: Mapping[str, str | int]) -> tuple[int, Any]:
+    def transporte(caminho: str, parametros: Mapping[str, str | int], corpo: Any | None = None) -> tuple[int, Any]:
         url = f"{url_base.rstrip('/')}{caminho}"
         if parametros:
             url = f"{url}?{urllib.parse.urlencode(parametros)}"
+        requisicao = urllib.request.Request(url)
+        if corpo is not None:
+            requisicao = urllib.request.Request(url, data=json.dumps(corpo, ensure_ascii=False).encode("utf-8"),
+                                                headers={"Content-Type": "application/json; charset=utf-8"},
+                                                method="POST")
         try:
-            with urllib.request.urlopen(url, timeout=tempo_limite) as resposta:  # noqa: S310 (URL da configuração)
+            with urllib.request.urlopen(requisicao, timeout=tempo_limite) as resposta:  # noqa: S310 (URL da configuração)
                 status, bruto = resposta.status, resposta.read()
         except urllib.error.HTTPError as erro:
             status, bruto = erro.code, erro.read()
@@ -35,14 +47,17 @@ def transporte_urllib(url_base: str, tempo_limite: float = 10.0) -> Transporte:
 
 
 class ClienteApi:
-    """As rotas da API v1 que o chatbot usa na v2. Devolve o envelope JSON inteiro."""
+    """As rotas da API v1 que o chatbot usa. Devolve o envelope JSON inteiro."""
 
     def __init__(self, transporte: Transporte) -> None:
         self._transporte = transporte
 
     def _get(self, caminho: str, **parametros: str | int | None) -> dict[str, Any]:
         enviados = {chave: valor for chave, valor in parametros.items() if valor is not None}
-        status, corpo = self._transporte(caminho, enviados)
+        return self._conferir(caminho, *self._transporte(caminho, enviados))
+
+    @staticmethod
+    def _conferir(caminho: str, status: int, corpo: Any) -> dict[str, Any]:
         if status >= 400 or not isinstance(corpo, dict):
             raise FalhaTecnica(f"API devolveu status {status} em {caminho}")
         return corpo
@@ -60,3 +75,8 @@ class ClienteApi:
 
     def veiculos(self, modelo: str) -> dict[str, Any]:
         return self._get("/v1/veiculos", modelo=modelo)
+
+    def pecas(self, codigos_aplicacao: list[int]) -> dict[str, Any]:
+        """POST /v1/veiculos/pecas: as peças vinculadas a qualquer uma das aplicações."""
+        caminho = "/v1/veiculos/pecas"
+        return self._conferir(caminho, *self._transporte(caminho, {}, {"codigos_aplicacao": list(codigos_aplicacao)}))
