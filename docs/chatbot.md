@@ -57,7 +57,7 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
   Número, quantidade, "sim"/"não" e os comandos de ajuste são entendidos pelo código.
 - **Outro veículo** volta à identificação e mantém o pedido. Uma peça nova sem veículo ("e o pistão?") usa o mesmo veículo.
 - **Pedido confirmado:** `saidas/chat/ddmmaaaa_chat_{#}_pedido_{k}.json`, em UTF-8, sem nome nem telefone. Contém, para cada item:
-  - o veículo;
+  - o veículo, com as aplicações da API (com evidência), os alertas do veículo e a origem de cada campo;
   - os produtos da API, inteiros e com evidência;
   - a quantidade;
   - os alertas (`PRECO_AUSENTE`, `POSSIVEL_PRODUTO_DUPLICADO`).

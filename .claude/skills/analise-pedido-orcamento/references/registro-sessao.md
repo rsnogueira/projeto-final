@@ -49,10 +49,10 @@ Sem nenhuma pendência, a seção traz uma única linha: `Nenhuma pendência.`.
 Na confirmação (M31), o código grava `saidas/chat/{nome do TXT sem .txt}_pedido_{k}.json`, com um `k` por pedido confirmado na sessão. O arquivo é em UTF-8, nunca sobrescreve outro e **não tem nome nem telefone**. Ele contém:
 - `sessao`, `pedido`, `status: "confirmado"` e `confirmado_em`;
 - por item:
-  - `veiculo`: a descrição da M10, `chave_motor`, combustível, `codigos_aplicacao` e `motorizacoes_originais` com evidência;
+  - `veiculo`: a descrição da M10, `chave_motor`, combustível, `codigos_aplicacao`, `motorizacoes_originais` e `aplicacoes` (as linhas de APLICACAO da API, com evidência), os `alertas` do veículo (ex.: `COMBUSTIVEL_CONFLITANTE`) e a `origem` de cada campo (modelo e ano são os informados pelo usuário, normalizados pela API);
   - `peca`: o texto pedido, a descrição, o número, os `codigos_produto` do par e os produtos da API inteiros, com cada valor rastreado;
   - `quantidade` e `origem_quantidade: "usuário"`;
-  - os `alertas` dos produtos do item e `revisao_humana`.
+  - os `alertas` dos produtos do item e `revisao_humana`, que considera também os alertas do veículo.
 
 A seção precisa conter **todo** alerta de severidade `revisao` das respostas da API usadas na sessão. A validação do CLAUDE.md confere essa consistência.
 

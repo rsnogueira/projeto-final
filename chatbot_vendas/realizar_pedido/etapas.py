@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any
 
 from chatbot_vendas.interpretacao import Interpretacao, PecaPedida
 from chatbot_vendas.mensagens import MENSAGENS, descrever_faltantes, formatar, lista_numerada
-from chatbot_vendas.realizar_pedido.busca_pecas import Opcao, refinar, selecionar
+from chatbot_vendas.conferencia import singularizar
+from chatbot_vendas.realizar_pedido.busca_pecas import Opcao, palavras, refinar, selecionar
 from chatbot_vendas.realizar_pedido.carrinho import (
     QUANTIDADE_MAXIMA,
     Carrinho,
@@ -41,6 +42,8 @@ ENCERRAR_PECAS = NEGATIVAS | {"SO ISSO", "E SO", "E SO ISSO", "SO", "PRONTO", "N
                               "FINALIZAR PEDIDO", "ENCERRAR PEDIDO"}
 QUERO_AJUSTAR = NEGATIVAS | {"QUERO MUDAR", "QUERO ALTERAR", "ALTERAR", "AJUSTAR", "MUDAR", "CORRIGIR"}
 TERMINEI_AJUSTE = AFIRMATIVAS | NEGATIVAS | {"PRONTO", "TERMINEI", "SO ISSO", "NADA", "NADA MAIS", "ACABOU"}
+# palavras que acompanham a quantidade sem mudar o sentido ("quantidade 2", "2 por favor")
+ACOMPANHAM_QUANTIDADE = frozenset({"QUANTIDADE", "POR", "FAVOR", "DE", "DA", "DO", "E", "O", "A", "OS", "AS"})
 
 
 def resposta_curta(texto: str) -> str:
@@ -58,6 +61,7 @@ class EtapasPedido:
     _pendente: str | None
     _tentativas: int
     _fila: list
+    _ultimo: dict | None
     _pedido: Any
     _veiculo: dict | None
     _fila_pecas: list[PecaPedida]
@@ -174,6 +178,10 @@ class EtapasPedido:
                 return self._escolher_opcao(self._opcoes[indice], indice + 1)
             if curta in NEGATIVAS:
                 return self._descartar_peca("recusada pelo cliente")
+            if curta in AFIRMATIVAS:  # "Alguma delas serve?" → "sim": com uma opção só, é ela
+                if len(self._opcoes) == 1:
+                    return self._escolher_opcao(self._opcoes[0], 1)
+                return [self._pendente] if self._pendente else None  # várias: repete a lista, sem contar tentativa
             refinadas = refinar(texto, self._opcoes)
             if len(refinadas) == 1:
                 return self._escolher_opcao(refinadas[0], self._opcoes.index(refinadas[0]) + 1)
@@ -184,7 +192,7 @@ class EtapasPedido:
         if self.estado == "QUANTIDADE":
             if curta in NEGATIVAS:
                 return self._descartar_peca("recusada pelo cliente")
-            quantidade = interpretar_quantidade(texto)
+            quantidade = self._quantidade_da_resposta(texto)
             if quantidade is None:
                 return None
             if 1 <= quantidade <= QUANTIDADE_MAXIMA:
@@ -193,8 +201,10 @@ class EtapasPedido:
         if self.estado == "MAIS_PECAS":
             if curta in ENCERRAR_PECAS:
                 return self._fechar_veiculo()
-            if curta in AFIRMATIVAS:
-                return self._perguntar(formatar("M6", dados_faltantes=descrever_faltantes(["peca"])), "MAIS_PECAS")
+            if curta in AFIRMATIVAS:  # depois da M35 (veículo não encontrado), pede o veículo junto com a peça
+                encontrado = bool(self._ultimo and self._ultimo.get("encontrado"))
+                faltantes = ["peca"] if encontrado else ["modelo", "ano", "peca"]
+                return self._perguntar(formatar("M6", dados_faltantes=descrever_faltantes(faltantes)), "MAIS_PECAS")
             return None
         if self.estado in ("VALIDACAO", "AJUSTE"):
             ajustes = interpretar_ajustes(texto)
@@ -208,6 +218,17 @@ class EtapasPedido:
             elif curta in TERMINEI_AJUSTE:
                 return self._validar()
         return None
+
+    def _quantidade_da_resposta(self, texto: str) -> int | None:
+        """A quantidade, também com o nome da peça ou palavras de cortesia em volta: "2 bronzinas", "quantidade 2",
+        "2 por favor". Os números nunca são descartados."""
+        quantidade = interpretar_quantidade(texto)
+        if quantidade is not None or self._peca is None or self._escolhida is None:
+            return quantidade
+        da_peca = set(palavras(self._peca.nome)) | set(palavras(self._escolhida.descricao))
+        restantes = [p for p in resposta_curta(texto).split()
+                     if p.isdigit() or not (p in ACOMPANHAM_QUANTIDADE or singularizar(p) in da_peca)]
+        return interpretar_quantidade(" ".join(restantes)) if restantes else None
 
     def _responder_pedido(self, interpretacao: Interpretacao, texto: str) -> list[str]:
         """Mensagem que o código não resolveu: pedido novo (segue como no estado LIVRE, o carrinho fica), pergunta

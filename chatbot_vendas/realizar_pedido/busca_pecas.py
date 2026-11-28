@@ -97,8 +97,13 @@ def selecionar(peca: str, produtos: list[dict]) -> Selecao:
 
 
 def refinar(texto: str, opcoes: list[Opcao]) -> list[Opcao]:
-    """Opções com o maior número de palavras da resposta na descrição (pelo menos uma); senão, nenhuma."""
+    """Opções com o maior número de palavras da resposta na descrição. Só é refino quando TODAS as palavras da
+    resposta aparecem nas opções mostradas: "e o anel 0,50?" na lista de bronzinas é pedido novo (vai para a LLM)."""
     resposta = palavras(texto)
-    contagem = [(sum(1 for p in resposta if p in set(palavras(o.descricao))), o) for o in opcoes]
-    maior = max((c for c, _ in contagem), default=0)
-    return [o for c, o in contagem if c == maior] if maior else []
+    descricoes = [set(palavras(o.descricao)) for o in opcoes]
+    conhecidas = set().union(*descricoes)
+    if not resposta or any(p not in conhecidas for p in resposta):
+        return []
+    contagem = [(sum(1 for p in resposta if p in descricao), o) for descricao, o in zip(descricoes, opcoes)]
+    maior = max(c for c, _ in contagem)
+    return [o for c, o in contagem if c == maior]

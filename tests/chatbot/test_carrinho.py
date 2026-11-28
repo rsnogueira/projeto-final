@@ -118,3 +118,23 @@ def test_alertas_dos_produtos():
     assert [e["chave"]["CodigoProduto"] for e in alertas[0]["evidencias"]] == [6809, 11837]
     assert [a["codigo"] for a in alertas_dos_produtos(RESPOSTA, [6809, 11837])] == ["PRECO_AUSENTE",
                                                                                       "POSSIVEL_PRODUTO_DUPLICADO"]
+
+
+@pytest.mark.parametrize("texto", ["tirar 2 unidades do item 1", "remover 1 unidade do item 2", "tira 3 peças do 1",
+                                   "item 1 com 2 a mais", "item 1: -4"])
+def test_ajustes_ambiguos_nao_viram_comando(texto):
+    """Revisão final, achados 2 e 3: quantidade a tirar ou com sinal não remove nem altera item."""
+    assert interpretar_ajustes(texto) is None
+
+
+def test_quantidade_com_sinal():
+    assert interpretar_quantidade("-5") == -5
+    assert interpretar_quantidade("+3") == 3
+
+
+def test_revisao_humana_pelo_alerta_do_veiculo():
+    """Revisão final, achado 7: combustível conflitante (alerta do veículo) exige revisão mesmo sem alerta da peça."""
+    carrinho = Carrinho()
+    veiculo = {**VEICULO, "alertas": [{"codigo": "COMBUSTIVEL_CONFLITANTE", "severidade": "revisao"}]}
+    carrinho.adicionar(ItemPedido(veiculo=veiculo, peca_solicitada="bronzina", opcao=OPCAO, quantidade=1, alertas=[]))
+    assert carrinho.para_json("s.txt", 1, "x")["itens"][0]["revisao_humana"] is True

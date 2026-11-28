@@ -118,3 +118,12 @@ def test_selecao_na_base_real(pecas_de, codigos, peca, numeros, exato):
     assert _numeros(selecao) == numeros
     assert selecao.exato is (exato if numeros else False)
     assert all(isinstance(o, Opcao) and len(o.produtos) == 2 for o in selecao.opcoes)  # todos em pares #NAC_
+
+
+def test_refinar_exige_que_todas_as_palavras_estejam_nas_opcoes():
+    """Revisão final, achado 1: "e o anel 0,50?" na lista de bronzinas é pedido novo, não refino."""
+    opcoes = agrupar_pares([produto(1, "BRONZINA", "BRONZINA BIELA STD", "55.1"),
+                            produto(2, "BRONZINA", "BRONZINA MANCAL +0,50", "55.2")])
+    assert refinar("e o anel 0,50", opcoes) == []
+    assert refinar("vocês atendem o Versa?", opcoes) == []
+    assert [o.numero for o in refinar("mancal 0,50", opcoes)] == ["55.2"]

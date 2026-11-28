@@ -223,8 +223,8 @@ class Conversa(EtapasPedido):
                                       f"{len(self._lista)} {tipo} candidatos para {self._rotulo_busca()}; não resolvida")
             aberta = list(self._lista) if self.estado == "ESCOLHA_MOTOR" and not self._fila else None
             mensagens = self._concluir([MENSAGENS["M20"]])
-            # sem veículo pendente (e sem a M35), a lista fica aberta por uma mensagem
-            self._lista_aberta = aberta if self.estado == "LIVRE" else None
+            # sem veículo pendente, a lista fica aberta por uma mensagem (também depois da M35)
+            self._lista_aberta = aberta if self.estado in ("LIVRE", "MAIS_PECAS") else None
             return mensagens
         if self.estado == "ESCOLHA_VEICULO":  # M18 sem escolha: encerra todos, sem seguir para o próximo (M19)
             veiculos = juntar([p.descrever() for p in self._fila])
@@ -239,6 +239,7 @@ class Conversa(EtapasPedido):
     # --- estados ------------------------------------------------------------------------------------------------
 
     def _processar(self, texto: str) -> list[str]:
+        lista_aberta, self._lista_aberta = self._lista_aberta, None  # aberta por uma mensagem, qualquer que seja
         if len(texto) > LIMITE_MENSAGEM:
             if self.estado == "COLETA" or self.estado in ESTADOS_DE_LISTA or self.estado in ESTADOS_DO_PEDIDO:
                 return self._invalida(MENSAGENS["M25"])
@@ -255,13 +256,14 @@ class Conversa(EtapasPedido):
                 return resolvido
         if not texto.strip():
             return self._invalida() if self.estado != "LIVRE" else [MENSAGENS["M4"]]
-        if self.estado == "LIVRE" and self._lista_aberta:
-            lista, self._lista_aberta = self._lista_aberta, None
+        if self.estado in ("LIVRE", "MAIS_PECAS") and lista_aberta:
             interpretacao, mascarado = self._interpretar(texto)
             if not any(v.modelo or v.ano for v in interpretacao.veiculos):  # sem outro veículo: responde à lista
-                resolvido = self._resolver_lista_aberta(texto, lista)
+                resolvido = self._resolver_lista_aberta(texto, lista_aberta)
                 if resolvido is not None:
                     return resolvido
+            if self.estado == "MAIS_PECAS":
+                return self._responder_pedido(interpretacao, mascarado)
             return self._livre(interpretacao, mascarado)
         interpretacao, mascarado = self._interpretar(texto)
         if self.estado == "COLETA":
@@ -429,7 +431,7 @@ class Conversa(EtapasPedido):
         consulta = resposta.get("consulta") or {}
         candidatos = dados.get("candidatos") or []
         self._busca = {"dados": dados, "consulta": consulta, "somente_baixa": False, "modelo": modelo,
-                       "fabricante": fabricante}
+                       "fabricante": fabricante, "alertas": resposta.get("alertas") or []}
         if not candidatos:
             for alerta in resposta.get("alertas") or []:
                 if alerta.get("codigo") in ALERTAS_NAO_ENCONTRADO:
@@ -479,10 +481,25 @@ class Conversa(EtapasPedido):
             modelo = (consulta.get("modelo") or {}).get("normalizado") or ""
         ano = (consulta.get("ano") or {}).get("normalizado") or ""
         veiculo = dados_do_veiculo(modelo, ano, fabricante, self._texto_motor(candidato), combustivel)
-        self._veiculo = {"descricao": veiculo, "fabricante": fabricante, "modelo": modelo, "ano": ano,
-                         "chave_motor": candidato["chave_motor"], "motorizacao": self._texto_motor(candidato),
-                         "combustivel": combustivel, "codigos_aplicacao": self._aplicacoes_das_pecas(candidato),
-                         "motorizacoes_originais": candidato.get("motorizacoes_originais") or []}
+        codigos_pecas, aplicacoes, alertas_veiculo = self._aplicacoes_das_pecas(candidato)
+        self._veiculo = {
+            "descricao": veiculo, "fabricante": fabricante, "modelo": modelo, "ano": ano,
+            "chave_motor": candidato["chave_motor"], "motorizacao": self._texto_motor(candidato),
+            "combustivel": combustivel, "codigos_aplicacao": codigos_pecas,
+            "motorizacoes_originais": candidato.get("motorizacoes_originais") or [],
+            "aplicacoes": aplicacoes,  # as linhas de APLICACAO da API, cada valor com a evidência
+            "alertas": alertas_veiculo,  # ex.: COMBUSTIVEL_CONFLITANTE, que continua exigindo revisão
+            "origem": {
+                "descricao": "montada pelo chatbot com os valores abaixo (M10)",
+                "fabricante": "aplicacoes[].fabricante (API)",
+                "modelo": ("aplicacoes[].descricao (API; correspondência só de confiança baixa)"
+                           if self._busca["somente_baixa"] else
+                           "consulta.modelo: informado pelo usuário, normalizado pela API"),
+                "ano": "consulta.ano: informado pelo usuário, normalizado pela API",
+                "motorizacao": "motorizacoes_originais[0] (API)",
+                "combustivel": "aplicacoes[].combustivel (API); escolhido pelo usuário quando havia mais de um",
+            },
+        }
         if self._confirmador:
             confirmacao = {"fabricante": fabricante, "modelo": modelo, "ano": ano, "combustivel": combustivel,
                            "chave_motor": candidato["chave_motor"], "codigos_aplicacao": codigos}
@@ -492,13 +509,15 @@ class Conversa(EtapasPedido):
         self.estado, self._lista, self._pendente, self._tentativas = "LIVRE", [], None, 0
         return [formatar("M10", dados_do_veiculo=veiculo), *self._iniciar_pecas(self._pedido.pecas)]
 
-    def _aplicacoes_das_pecas(self, candidato: dict) -> list[int]:
+    def _aplicacoes_das_pecas(self, candidato: dict) -> tuple[list[int], list[dict], list[dict]]:
         """As aplicações da busca de peças. Decisão do usuário: com combustível conflitante na base (o mesmo motor
         em combustíveis diferentes), todas as do motor. Um candidato só tem mais de um combustível nesse caso; com
-        o combustível informado no pedido, a busca veio filtrada, e uma consulta sem o filtro revela o conflito."""
+        o combustível informado no pedido, a busca veio filtrada, e uma consulta sem o filtro revela o conflito.
+        Devolve os códigos, as aplicações (com evidência) e os alertas de conflito desse motor."""
         assert self._busca is not None and self._pedido is not None
         codigos = list(candidato.get("codigos_aplicacao") or [])
         combustiveis = candidato.get("combustiveis") or []
+        dados, alertas = self._busca["dados"], self._busca["alertas"]
         if len(combustiveis) <= 1 and self._pedido.combustivel:
             resposta = self._registrar(self._api.motorizacoes(self._busca["modelo"], self._pedido.ano,
                                                               self._busca["fabricante"]))
@@ -506,11 +525,15 @@ class Conversa(EtapasPedido):
                           if c["chave_motor"] == candidato["chave_motor"]), None)
             if mesmo and len(mesmo.get("combustiveis") or []) > 1:
                 codigos, combustiveis = list(mesmo["codigos_aplicacao"]), mesmo["combustiveis"]
+                dados, alertas = resposta.get("dados") or {}, resposta.get("alertas") or []
         if len(combustiveis) > 1:
             self.pendencias.adicionar("INFORMATIVA", f"combustível conflitante na base para {candidato['chave_motor']} "
                                                      f"({', '.join(combustiveis)}): peças buscadas em todos os "
                                                      f"registros do motor")
-        return codigos
+        aplicacoes = [a for a in dados.get("aplicacoes") or [] if a.get("codigo_aplicacao") in codigos]
+        conflito = [a for a in alertas if a.get("codigo") == "COMBUSTIVEL_CONFLITANTE"
+                    and candidato["chave_motor"] in ((a.get("contexto") or {}).get("chaves_motor") or [])]
+        return codigos, aplicacoes, conflito
 
     def _concluir(self, mensagens: list[str]) -> list[str]:
         """Fecha o veículo atual sem M10 (M7, M20 ou M24) e segue com o próximo da fila (M19), se houver. Sem fila

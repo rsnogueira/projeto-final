@@ -310,3 +310,74 @@ def test_falha_na_busca_de_pecas_desfaz_a_rodada(nova_conversa, transporte_api):
     assert conversa.estado == "LIVRE"
     transporte.falhar = False
     assert conversa.responder(SENTRA) == [M10_SENTRA, M26_SENTRA]
+
+
+# --- revisão final do branch: reproduções ------------------------------------------------------------------------
+
+def test_pedido_novo_na_lista_nao_vira_refino(nova_conversa):
+    novo = "e o anel 0,50?"
+    conversa = nova_conversa({**ROTEIRO_SENTRA, novo: interp(pecas_gerais=["anel 0,50"])})
+    conversa.responder(SENTRA)
+    assert conversa.responder(novo) == [f"Não encontramos anel 0,50 para {VEICULO_SENTRA}.", M28]
+    assert not any("escolha do usuário" in p and "bronzina" in p for p in _pendencias(conversa))
+
+
+def test_quantidade_negativa_vira_m33(nova_conversa):
+    conversa = nova_conversa(ROTEIRO_SENTRA)
+    conversa.responder(SENTRA)
+    conversa.responder("2")
+    assert conversa.responder("-5") == [m33(BIELA_STD)]
+
+
+@pytest.mark.parametrize("resposta", ["2 bronzinas", "quantidade 2", "2 por favor"])
+def test_quantidade_com_o_nome_da_peca(nova_conversa, resposta):
+    conversa = nova_conversa(ROTEIRO_SENTRA)
+    conversa.responder(SENTRA)
+    conversa.responder("2")
+    chamadas = len(conversa.interpretador_falso.chamadas)
+    assert conversa.responder(resposta) == [m39(BIELA_STD, 2), M28]
+    assert len(conversa.interpretador_falso.chamadas) == chamadas
+
+
+def test_sim_na_m34_com_uma_opcao_escolhe(nova_conversa):
+    texto = "pistão std do Livina 2013"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013", pecas=["pistão std"])])})
+    anel = "ANEL DE PISTAO RENAULT / NISSAN 2.0 16V STD (58.257.0311)"
+    assert conversa.responder(texto)[1] == lista(
+        "Não encontrei exatamente pistão std para o seu veículo. Estas são as opções mais próximas. "
+        "Alguma delas serve?", [anel])
+    assert conversa.responder("sim") == [m27(anel)]
+
+
+def test_m20_com_carrinho_mantem_a_lista_aberta(nova_conversa):
+    frontier, motor = "e a bronzina do Frontier 2008", "é o YD25ETI 2.5 16V L4 DOHC"
+    conversa = _sentra_com_um_item(nova_conversa, {
+        frontier: interp(veiculos=[veic("Frontier", "2008", pecas=["bronzina"])]), "não sei": interp("nao_sei"),
+        motor: interp("outra")})
+    conversa.responder(frontier)
+    assert conversa.responder("não sei") == [M["M20"], M["M35"]]
+    assert conversa.responder(motor) == [lista(M["M8"], ["YD25DDTI / YD25ETI 2.5L 16V DOHC L4",
+                                                         "YD25ETI 2.5 16V L4 DOHC"])]
+
+
+def test_sim_na_m35_pede_o_veiculo_e_a_peca(nova_conversa):
+    tiida = "e a bronzina do Tiida 2010"
+    conversa = _sentra_com_um_item(nova_conversa, {tiida: interp(veiculos=[veic("Tiida", "2010", pecas=["bronzina"])])})
+    conversa.responder(tiida)
+    assert conversa.responder("sim") == [
+        "Poderia, por favor, me informar o modelo do veículo, o ano de fabricação e a peça desejada?"]
+
+
+def test_json_do_veiculo_com_evidencia_e_conflito(nova_conversa, tmp_path):
+    texto = "bronzina do Kicks 2018 gasolina"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Kicks", "2018", combustivel="gasolina",
+                                                           pecas=["bronzina"])])})
+    conversa.responder(texto)
+    for resposta in ("2", "1", "não", "sim"):
+        conversa.responder(resposta)
+    veiculo = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8"))[
+        "itens"][0]["veiculo"]
+    assert sorted(a["codigo_aplicacao"] for a in veiculo["aplicacoes"]) == KICKS_TODOS
+    assert all(a["combustivel"]["evidencia"]["coluna"] == "Combustivel" for a in veiculo["aplicacoes"])
+    assert [a["codigo"] for a in veiculo["alertas"]] == ["COMBUSTIVEL_CONFLITANTE"]
+    assert "usuário" in veiculo["origem"]["modelo"] and "usuário" in veiculo["origem"]["ano"]

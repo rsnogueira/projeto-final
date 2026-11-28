@@ -16,14 +16,20 @@ NUMEROS_POR_EXTENSO = {"UM": 1, "UMA": 1, "DOIS": 2, "DUAS": 2, "TRES": 3, "QUAT
 _NUMERO = r"(\d{1,6}|" + "|".join(NUMEROS_POR_EXTENSO) + r")"
 _QUANTIDADE = re.compile(r"(?:(?:QUERO|SAO|SERAO|PODE SER|COLOCA|COLOQUE|MANDA|MANDE)\s+)?" + _NUMERO
                          + r"(?:\s+(?:UNIDADES?|PECAS?|JOGOS?|UN|UND|PCS?))?")
+# "tirar 2 unidades do item 1" não é "remover o item 2", e "item 1 com 2 a mais" não é "item 1: 2": sem comando
 _REMOVER = re.compile(r"\b(?:TIRAR|TIRA|TIRE|REMOVER|REMOVE|REMOVA|EXCLUIR|EXCLUI|EXCLUA|RETIRAR|RETIRA|RETIRE|"
-                      r"APAGAR|APAGA|APAGUE)\s+(?:O\s+|A\s+)?(?:ITEM\s+)?(\d{1,3})\b")
-_ALTERAR = re.compile(r"\bITEM\s+(\d{1,3})\s+(?:(?:QUANTIDADE|PARA|COM)\s+)?(\d{1,4})\b")
+                      r"APAGAR|APAGA|APAGUE)\s+(?:O\s+|A\s+)?(?:ITEM\s+)?(\d{1,3})\b"
+                      r"(?!\s+(?:UNIDADES?|PECAS?|JOGOS?|UN|UND|PCS?|DO|DA|DE)\b)")
+_ALTERAR = re.compile(r"\bITEM\s+(\d{1,3})\s+(?:(?:QUANTIDADE|PARA|COM)\s+)?(\d{1,4})\b"
+                      r"(?!\s+(?:A\s+)?(?:MAIS|MENOS)\b)")
+_SINAL_NEGATIVO = re.compile(r"-\s*(?=\d)")
 
 
 def _simplificar(texto: str) -> str:
-    """Maiúsculas, sem acentos e sem pontuação (":" de "item 1: 4" vira espaço)."""
-    return " ".join(re.sub(r"[^\w\s]", " ", normalizar(texto or "")).split())
+    """Maiúsculas, sem acentos e sem pontuação (":" de "item 1: 4" vira espaço). O "-" antes de um número vira
+    MENOS, para que "-5" não vire 5."""
+    texto = _SINAL_NEGATIVO.sub(" MENOS ", texto or "")
+    return " ".join(re.sub(r"[^\w\s]", " ", normalizar(texto)).split())
 
 
 def _numero(valor: str) -> int:
@@ -33,7 +39,11 @@ def _numero(valor: str) -> int:
 def interpretar_quantidade(texto: str) -> int | None:
     """A quantidade da resposta ("2", "2 unidades", "duas", "quero 3 peças"), mesmo fora de 1 a 999 (quem chama
     decide se vale); None quando o texto não é uma quantidade."""
-    achado = _QUANTIDADE.fullmatch(_simplificar(texto))
+    simples = _simplificar(texto)
+    negativo = re.fullmatch(r"MENOS (\d{1,6})", simples)
+    if negativo:
+        return -int(negativo.group(1))
+    achado = _QUANTIDADE.fullmatch(simples)
     return _numero(achado.group(1)) if achado else None
 
 
@@ -124,6 +134,8 @@ class Carrinho:
                 "quantidade": item.quantidade,
                 "origem_quantidade": "usuário",
                 "alertas": item.alertas,
-                "revisao_humana": any(a.get("severidade") == "revisao" for a in item.alertas),
+                # alertas da peça e do veículo (ex.: COMBUSTIVEL_CONFLITANTE continua exigindo revisão)
+                "revisao_humana": any(a.get("severidade") == "revisao"
+                                      for a in [*item.alertas, *(item.veiculo.get("alertas") or [])]),
             } for i, item in enumerate(self.itens, start=1)],
         }

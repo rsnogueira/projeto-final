@@ -247,8 +247,10 @@ Cada linha é `{descrição} ({número})`. Um par "número" × "`#NAC_`número" 
 
 As respostas curtas são entendidas sem LLM:
 - número da lista;
-- texto que refina a lista: fica a opção com mais palavras casadas;
-- quantidade de 1 a 999, ou por extenso de "um/uma" a "dez", com "unidade(s)", "peça(s)" ou "jogo(s)" opcionais;
+- texto que refina a lista: fica a opção com mais palavras casadas, mas só quando **todas** as palavras da resposta aparecem nas opções mostradas ("e o anel 0,50?" na lista de bronzinas é pedido novo);
+- "sim" à lista com uma opção só escolhe essa opção; com várias, a lista se repete sem contar tentativa;
+- quantidade de 1 a 999, ou por extenso de "um/uma" a "dez", com "unidade(s)", "peça(s)" ou "jogo(s)" opcionais, inclusive com o nome da peça ("2 bronzinas") ou "quantidade 2". Quantidade com sinal ("-5") é inválida (M33);
+- comandos de ajuste ambíguos ("tirar 2 unidades do item 1", "item 1 com 2 a mais") não são executados: a pergunta se repete;
 - "sim" e "não";
 - "tirar o N" e "item N: Q".
 
@@ -266,7 +268,7 @@ Pedido novo (peça ou veículo) sai do estado atual e segue como no início, **m
   - com outro veículo da M18 pendente: M19 e o próximo;
   - senão, com itens no pedido: M30;
   - senão: M36.
-- **Veículo que termina sem M10** (M7, M20 ou M24) com itens no pedido: M35.
+- **Veículo que termina sem M10** (M7, M20 ou M24) com itens no pedido: M35. Depois da M20, a lista de motores continua aberta por uma mensagem. "Sim" à M35 pede o veículo e a peça (M6), e não só a peça.
 - **Ajuste que esvazia o pedido:** M36.
 - **Peças na fila:** a M29 de uma peça não para a fila; a próxima peça vem na mesma resposta.
 - **Cada inclusão é uma linha nova** do pedido.
