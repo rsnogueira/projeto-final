@@ -2,10 +2,10 @@ from decimal import Decimal
 
 import pytest
 
-from orcamento_pecas.dominio.alertas import CodigoAlerta
-from orcamento_pecas.dominio.modelos import Fonte, ParametroEcoado
-from orcamento_pecas.servicos.pecas import ServicoPecas
-from orcamento_pecas.servicos.veiculos import ServicoVeiculos
+from catalogo_pecas.dominio.alertas import CodigoAlerta
+from catalogo_pecas.dominio.modelos import Fonte, ParametroEcoado
+from catalogo_pecas.servicos.pecas import ServicoPecas
+from catalogo_pecas.servicos.veiculos import ServicoVeiculos
 
 FONTE = Fonte(banco="base_teste.db", sha256="0" * 64)
 # Ordem: grupo, descrição normalizada ("+0,25" < "+0,50" < "STD"), código.
@@ -161,8 +161,8 @@ def test_aplicacao_sem_pecas_exige_revisao(servico):
 
 def test_preco_zerado_ou_negativo_e_suspeito(criar_banco):
     """I3: preço ≤ 0 não é preço válido: alerta de revisão, sem PRECO_AUSENTE."""
-    from orcamento_pecas.dados.conexao import abrir_somente_leitura
-    from orcamento_pecas.dados.repositorio import Repositorio
+    from catalogo_pecas.dados.conexao import abrir_somente_leitura
+    from catalogo_pecas.dados.repositorio import Repositorio
 
     banco = criar_banco(
         "UPDATE PRODUTO SET PrecoProduto = 0 WHERE CodigoProduto = 5580;"

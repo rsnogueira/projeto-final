@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from orcamento_pecas.api.app import criar_app
+from catalogo_pecas.api.app import criar_app
 
 
 @pytest.fixture

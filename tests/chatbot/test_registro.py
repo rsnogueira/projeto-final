@@ -3,7 +3,7 @@
 from datetime import datetime
 from pathlib import Path
 
-from chatbot_pecas.registro import Registro
+from chatbot_vendas.registro import Registro
 
 AGORA = datetime(2026, 11, 20, 14, 2, 10)
 

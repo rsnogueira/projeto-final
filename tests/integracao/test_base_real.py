@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from orcamento_pecas.api.app import criar_app
-from orcamento_pecas.config import CAMINHO_BANCO_PADRAO as BANCO_REAL
-from orcamento_pecas.dados.conexao import sha256_arquivo
+from catalogo_pecas.api.app import criar_app
+from catalogo_pecas.config import CAMINHO_BANCO_PADRAO as BANCO_REAL
+from catalogo_pecas.dados.conexao import sha256_arquivo
 
 pytestmark = pytest.mark.base_real
 

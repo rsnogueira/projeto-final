@@ -9,8 +9,8 @@ import pytest
 from apoio_chatbot import IDENTIFICACAO, InterpretadorFalso
 from fastapi.testclient import TestClient
 
-from chatbot_pecas.erros import FalhaTecnica
-from orcamento_pecas.api.app import criar_app
+from chatbot_vendas.erros import FalhaTecnica
+from catalogo_pecas.api.app import criar_app
 
 
 class TransporteTestClient:
@@ -47,9 +47,9 @@ def transporte_falho():
 @pytest.fixture
 def nova_conversa(tmp_path: Path, transporte_api):
     """Fábrica de conversas; por padrão já identificadas (M1, M2, identificação e M3 consumidos)."""
-    from chatbot_pecas.api import ClienteApi
-    from chatbot_pecas.fluxo import Conversa
-    from chatbot_pecas.registro import Registro
+    from chatbot_vendas.api import ClienteApi
+    from chatbot_vendas.fluxo import Conversa
+    from chatbot_vendas.registro import Registro
 
     def fabrica(roteiro: dict, transporte=None, confirmador=None, identificar: bool = True):
         interpretador = InterpretadorFalso(roteiro)

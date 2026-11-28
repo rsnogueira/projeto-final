@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from orcamento_pecas.config import CAMINHO_BANCO_PADRAO, caminho_banco
-from orcamento_pecas.dados.conexao import BancoIndisponivelError, abrir_somente_leitura, sha256_arquivo
+from catalogo_pecas.config import CAMINHO_BANCO_PADRAO, caminho_banco
+from catalogo_pecas.dados.conexao import BancoIndisponivelError, abrir_somente_leitura, sha256_arquivo
 
 
 def test_escrita_falha_em_modo_somente_leitura(banco_teste: Path):
@@ -35,10 +35,10 @@ def test_sha256_arquivo(tmp_path: Path):
 
 
 def test_caminho_banco_prioriza_argumento_depois_variavel_depois_padrao(tmp_path: Path, monkeypatch):
-    monkeypatch.delenv("ORCAMENTO_PECAS_DB", raising=False)
+    monkeypatch.delenv("CATALOGO_PECAS_DB", raising=False)
     assert caminho_banco() == CAMINHO_BANCO_PADRAO
     assert CAMINHO_BANCO_PADRAO.parts[-3:] == ("Database", "SQLite", "db_proj_final.db")
 
-    monkeypatch.setenv("ORCAMENTO_PECAS_DB", str(tmp_path / "env.db"))
+    monkeypatch.setenv("CATALOGO_PECAS_DB", str(tmp_path / "env.db"))
     assert caminho_banco() == tmp_path / "env.db"
     assert caminho_banco(tmp_path / "arg.db") == tmp_path / "arg.db"

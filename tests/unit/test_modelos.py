@@ -4,9 +4,9 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from orcamento_pecas.dominio.alertas import CodigoAlerta, criar_alerta
-from orcamento_pecas.dominio.evidencias import valor_de
-from orcamento_pecas.dominio.modelos import DadosMotorizacoes, Evidencia, Resposta, ValorRastreado
+from catalogo_pecas.dominio.alertas import CodigoAlerta, criar_alerta
+from catalogo_pecas.dominio.evidencias import valor_de
+from catalogo_pecas.dominio.modelos import DadosMotorizacoes, Evidencia, Resposta, ValorRastreado
 
 EVIDENCIA_ANO_FIM = Evidencia(tabela="APLICACAO", chave={"CodigoAplicacao": 31393}, coluna="AnoFimFabricacao", valor_original="")
 

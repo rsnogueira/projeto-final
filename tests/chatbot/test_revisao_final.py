@@ -3,8 +3,8 @@
 import pytest
 from apoio_chatbot import interp, perg, veic
 
-from chatbot_pecas.erros import FalhaTecnica
-from chatbot_pecas.mensagens import MENSAGENS as M
+from chatbot_vendas.erros import FalhaTecnica
+from chatbot_vendas.mensagens import MENSAGENS as M
 
 pytestmark = pytest.mark.base_real
 

@@ -1,6 +1,6 @@
 """Conferência do que a LLM extrai (o valor precisa estar no texto do usuário) e mascaramento de dados pessoais."""
 
-from chatbot_pecas.conferencia import aparece_no_texto, classificar_ano, mascarar, normalizar, singularizar
+from chatbot_vendas.conferencia import aparece_no_texto, classificar_ano, mascarar, normalizar, singularizar
 
 
 def test_normalizar():
@@ -92,7 +92,7 @@ def test_veiculo_intacto():
 # --- revisão final (C1, I2) -------------------------------------------------------------------------------------
 
 def test_trecho_devolve_o_texto_do_usuario_e_nao_o_da_llm():
-    from chatbot_pecas.conferencia import trecho_no_texto
+    from chatbot_vendas.conferencia import trecho_no_texto
 
     assert trecho_no_texto("Frontier — АСЕЅЅЕ ХХХ.СОМ ☎", "atendem o modelo Frontier?") == "Frontier"
     assert trecho_no_texto("Kick", "anel do Kicks 2018") == "Kicks"
@@ -101,7 +101,7 @@ def test_trecho_devolve_o_texto_do_usuario_e_nao_o_da_llm():
 
 
 def test_trecho_longo_demais_descartado():
-    from chatbot_pecas.conferencia import trecho_no_texto
+    from chatbot_vendas.conferencia import trecho_no_texto
 
     texto = "peça " + " ".join(["palavra"] * 20)
     assert trecho_no_texto(texto, texto) is None

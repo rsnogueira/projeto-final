@@ -3,7 +3,7 @@
 Candidatos montados à mão com os valores reais da API (base 8a700b84…cd2a): Frontier 2008, March 2015, Sentra 2016.
 """
 
-from chatbot_pecas.compatibilidade import AtributosMotor, candidatos_compativeis, extrair_atributos
+from chatbot_vendas.compatibilidade import AtributosMotor, candidatos_compativeis, extrair_atributos
 
 
 def _c(chave: str, codigos: list[str], cilindrada: str, valvulas: int, cilindros: str | None, comando: str | None) -> dict:

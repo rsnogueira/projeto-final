@@ -1,6 +1,6 @@
 """Pendências da sessão: alertas de revisão (uma linha por evidência, sem repetir) e eventos da conversa."""
 
-from chatbot_pecas.pendencias import Pendencias
+from chatbot_vendas.pendencias import Pendencias
 
 
 def _alerta(codigo: str, severidade: str, evidencias: list[dict], mensagem: str = "Mensagem do alerta.") -> dict:

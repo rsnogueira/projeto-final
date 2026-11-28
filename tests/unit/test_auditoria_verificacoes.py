@@ -1,12 +1,12 @@
 import pytest
 
-from orcamento_pecas.auditoria.verificacoes import auditar_base, auditar_resposta
-from orcamento_pecas.dados.conexao import abrir_somente_leitura
-from orcamento_pecas.dados.repositorio import Repositorio
-from orcamento_pecas.dominio.alertas import CodigoAlerta
-from orcamento_pecas.dominio.modelos import Evidencia, Fonte
-from orcamento_pecas.servicos.pecas import ServicoPecas
-from orcamento_pecas.servicos.veiculos import ServicoVeiculos
+from catalogo_pecas.auditoria.verificacoes import auditar_base, auditar_resposta
+from catalogo_pecas.dados.conexao import abrir_somente_leitura
+from catalogo_pecas.dados.repositorio import Repositorio
+from catalogo_pecas.dominio.alertas import CodigoAlerta
+from catalogo_pecas.dominio.modelos import Evidencia, Fonte
+from catalogo_pecas.servicos.pecas import ServicoPecas
+from catalogo_pecas.servicos.veiculos import ServicoVeiculos
 
 FONTE = Fonte(banco="base_teste.db", sha256="0" * 64)
 

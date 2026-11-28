@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from orcamento_pecas.dominio.normalizacao import (
+from catalogo_pecas.dominio.normalizacao import (
     FaixaInterpretada,
     ano_compativel,
     corresponde_modelo,

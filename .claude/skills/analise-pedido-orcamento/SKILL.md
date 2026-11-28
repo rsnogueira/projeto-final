@@ -79,7 +79,7 @@ Quando o pedido chega nesta sessão, e não pelo chatbot:
 
 - Pule a abertura e a identificação (etapa 1) e não gere TXT. Arquivos de saída são sempre gerados por código.
 - Siga as etapas 2 a 8 com as mesmas mensagens fixas. Se precisar de uma resposta do usuário (M6, M8, M9), pare na pergunta e espere.
-- A API precisa estar no ar: `.venv\Scripts\python.exe -m orcamento_pecas servidor`, em `http://127.0.0.1:8000`. Confira com `GET /v1/saude`. Se não estiver no ar e você não puder subi-la, diga que não é possível consultar a base. Não responda de memória.
+- A API precisa estar no ar: `.venv\Scripts\python.exe -m catalogo_pecas servidor`, em `http://127.0.0.1:8000`. Confira com `GET /v1/saude`. Se não estiver no ar e você não puder subi-la, diga que não é possível consultar a base. Não responda de memória.
 - Termine a resposta com duas seções curtas:
   - **Evidências:** as chamadas feitas e os códigos de aplicação de cada valor apresentado;
   - **Pendências:** a lista acima, ou "nenhuma".

@@ -58,7 +58,7 @@ def banco_teste(_modelo_banco: Path) -> Path:
 
 @pytest.fixture
 def conexao_teste(banco_teste: Path):
-    from orcamento_pecas.dados.conexao import abrir_somente_leitura
+    from catalogo_pecas.dados.conexao import abrir_somente_leitura
 
     conexao = abrir_somente_leitura(banco_teste)
     yield conexao
@@ -67,7 +67,7 @@ def conexao_teste(banco_teste: Path):
 
 @pytest.fixture
 def repo(conexao_teste):
-    from orcamento_pecas.dados.repositorio import Repositorio
+    from catalogo_pecas.dados.repositorio import Repositorio
 
     return Repositorio(conexao_teste)
 

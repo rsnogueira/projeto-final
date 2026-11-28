@@ -8,8 +8,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from chatbot_pecas.api import ClienteApi, transporte_urllib
-from chatbot_pecas.erros import FalhaTecnica
+from chatbot_vendas.api import ClienteApi, transporte_urllib
+from chatbot_vendas.erros import FalhaTecnica
 
 
 @pytest.mark.base_real

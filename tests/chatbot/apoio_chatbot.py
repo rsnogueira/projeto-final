@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from chatbot_pecas.interpretacao import Interpretacao, PerguntaAceitavel, VeiculoPedido
+from chatbot_vendas.interpretacao import Interpretacao, PerguntaAceitavel, VeiculoPedido
 
 IDENTIFICACAO = "Ana Exemplo, (11) 90000-0000"
 

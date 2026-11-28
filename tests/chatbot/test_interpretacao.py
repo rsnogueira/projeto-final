@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from chatbot_pecas.erros import FalhaTecnica
-from chatbot_pecas.interpretacao import PROMPT_SISTEMA, Interpretacao, InterpretadorGemini, VeiculoPedido
+from chatbot_vendas.erros import FalhaTecnica
+from chatbot_vendas.interpretacao import PROMPT_SISTEMA, Interpretacao, InterpretadorGemini, VeiculoPedido
 
 CHAVE = "segredo-123"
 

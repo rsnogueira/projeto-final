@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from chatbot_pecas.interpretacao import InterpretadorGemini
+from chatbot_vendas.interpretacao import InterpretadorGemini
 
 pytestmark = [
     pytest.mark.llm_real,

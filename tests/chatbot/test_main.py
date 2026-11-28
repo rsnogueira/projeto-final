@@ -5,7 +5,7 @@ import sys
 import pytest
 from apoio_chatbot import IDENTIFICACAO, InterpretadorFalso, interp, veic
 
-from chatbot_pecas.__main__ import main
+from chatbot_vendas.__main__ import main
 
 CHAVE = "chave-secreta-teste"
 SENTRA = "Quero o preço das válvulas do motor do Sentra 2016."
@@ -47,7 +47,7 @@ def test_api_fora_retorna_1(tmp_path, transporte_falho):
     assert main(ambiente=_ambiente(tmp_path), saida=saidas.append, entrada=_entrada(),
                 transporte=transporte_falho, interpretador=InterpretadorFalso({})) == 1
     assert "A API não respondeu em http://127.0.0.1:8000" in saidas[0]
-    assert "orcamento_pecas servidor" in saidas[0]
+    assert "catalogo_pecas servidor" in saidas[0]
     assert not (tmp_path / "chat").exists()
 
 

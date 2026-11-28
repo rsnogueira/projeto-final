@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from chatbot_pecas import mensagens
-from chatbot_pecas.mensagens import MENSAGENS, dados_do_veiculo, descrever_faltantes, formatar, juntar, lista_numerada
+from chatbot_vendas import mensagens
+from chatbot_vendas.mensagens import MENSAGENS, dados_do_veiculo, descrever_faltantes, formatar, juntar, lista_numerada
 
 REFERENCIA = (Path(__file__).resolve().parents[2] / ".claude" / "skills" / "analise-pedido-orcamento"
               / "references" / "fluxo-e-mensagens.md")

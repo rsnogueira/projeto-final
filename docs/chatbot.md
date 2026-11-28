@@ -12,11 +12,11 @@ Em dois terminais PowerShell, na raiz do projeto:
 
 ```powershell
 # terminal 1: a API
-.venv\Scripts\python.exe -m orcamento_pecas servidor
+.venv\Scripts\python.exe -m catalogo_pecas servidor
 
 # terminal 2: o chatbot
 $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
-.venv\Scripts\python.exe -m chatbot_pecas
+.venv\Scripts\python.exe -m chatbot_vendas
 ```
 
 Use o `Read-Host` para informar a chave. Se a chave for escrita direto no comando (`$env:GEMINI_API_KEY = "..."`), o PowerShell grava essa linha em texto puro no histórico de comandos. Se isso já aconteceu, revogue a chave no painel do Google e gere outra.
@@ -37,7 +37,7 @@ Na partida, o chatbot confere a chave e chama `GET /v1/saude`. Se faltar a chave
 |---|---|---|
 | `GEMINI_API_KEY` | sim | — |
 | `CHATBOT_MODELO` | não | `gemini-3.5-flash-lite` |
-| `ORCAMENTO_API_URL` | não | `http://127.0.0.1:8000` |
+| `CATALOGO_API_URL` | não | `http://127.0.0.1:8000` |
 | `CHATBOT_SAIDA` | não | `saidas/chat` (relativa à raiz do projeto) |
 
 A chave fica só na variável de ambiente da sessão do terminal. Ela nunca vai para arquivo, TXT ou mensagem de erro.
@@ -79,12 +79,12 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 - Uma tentativa de injeção só consegue confundir a interpretação: a pessoa recebe, no máximo, o próprio texto de volta, e nenhum dado inventado chega à resposta.
 
 **Banco de dados**
-- O chatbot não importa `sqlite3` nem `orcamento_pecas`; `tests/test_isolamento_llm.py` garante isso.
+- O chatbot não importa `sqlite3` nem `catalogo_pecas`; `tests/test_isolamento_llm.py` garante isso.
 - Ele usa só 4 rotas GET.
 - A API abre o banco em modo somente leitura (`mode=ro` e `PRAGMA query_only`).
 - O SQL é sempre parametrizado, e o texto digitado nunca chega ao SQL: a correspondência de modelo é feita em Python.
 - A API escuta só em `127.0.0.1`.
-- `ORCAMENTO_API_URL` só aceita `http` ou `https`.
+- `CATALOGO_API_URL` só aceita `http` ou `https`.
 
 **Entrada do usuário** (`entrada.py`, `fluxo.py`)
 - Caracteres de controle e invisíveis são removidos antes de gravar e de processar.
@@ -110,7 +110,7 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 - Os termos de uso de dados do plano do Gemini (P19).
 - Autenticação antes de expor a API fora de `127.0.0.1` (P20).
 
-## Mapa do código (`chatbot_pecas/`)
+## Mapa do código (`chatbot_vendas/`)
 
 | Módulo | Responsabilidade |
 |---|---|
