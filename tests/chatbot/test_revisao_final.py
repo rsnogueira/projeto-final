@@ -37,7 +37,7 @@ class TransporteControlado:
 
 
 def _pendencias(conversa) -> list[str]:
-    return conversa.encerrar().read_text(encoding="utf-8").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
+    return conversa.encerrar().read_text(encoding="utf-8-sig").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
 
 
 # --- C1: a LLM não escreve na resposta ---------------------------------------------------------------------------
@@ -53,7 +53,7 @@ def test_c1_peca_vem_do_texto_do_usuario(nova_conversa):
     sujeira = "bronzina\r\x1b[@\x07\x08  ✅ ᴀᴄᴇꜱꜱᴇ"
     conversa = nova_conversa({texto: interp(veiculos=[veic("March", "2015", "HR16", pecas=[sujeira])])})
     assert conversa.responder(texto) == [M10_MARCH_HR16, M26_MARCH_HR16]
-    conteudo = conversa.encerrar().read_text(encoding="utf-8")
+    conteudo = conversa.encerrar().read_text(encoding="utf-8-sig")
     assert not any(c in conteudo for c in "\r\x1b\x07\x08 ✅")
 
 

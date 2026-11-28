@@ -33,7 +33,7 @@ def _ambiente(tmp_path) -> dict[str, str]:
 
 def _txt(tmp_path) -> str:
     (arquivo,) = (tmp_path / "chat").glob("*_chat_*.txt")
-    return arquivo.read_text(encoding="utf-8")
+    return arquivo.read_text(encoding="utf-8-sig")
 
 
 def test_sem_chave_retorna_1():

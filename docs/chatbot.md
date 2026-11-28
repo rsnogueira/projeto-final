@@ -75,7 +75,7 @@ A chave fica só na variável de ambiente da sessão do terminal. Ela nunca vai 
 
 ## TXT da sessão
 
-O TXT da sessão fica em `saidas/chat/ddmmaaaa_chat_{#}.txt`. O `{#}` é sequencial no dia, e um arquivo existente nunca é sobrescrito. `saidas/` está no `.gitignore`, porque o TXT contém nome e telefone.
+O TXT da sessão fica em `saidas/chat/ddmmaaaa_chat_{#}.txt`. O `{#}` é sequencial no dia, e um arquivo existente nunca é sobrescrito. A codificação é UTF-8 com BOM, para que o PowerShell 5.1 (`Get-Content`), o Bloco de Notas e o Excel mostrem os acentos corretamente. `saidas/` está no `.gitignore`, porque o TXT contém nome e telefone.
 
 - Cada mensagem é gravada na hora, no formato `[HH:MM:SS] Chatbot: …` ou `[HH:MM:SS] Usuário: …`.
 - No fim fica a seção `=== Pendências da sessão ===`. Ela contém:

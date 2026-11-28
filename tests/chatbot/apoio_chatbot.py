@@ -45,7 +45,7 @@ class InterpretadorFalso:
 
 def conferir_revisao_no_txt(transporte, caminho_txt: Path) -> None:
     """JSON × TXT: todo alerta de revisão das respostas da API usadas aparece (código e chave) nas pendências."""
-    texto = caminho_txt.read_text(encoding="utf-8")
+    texto = caminho_txt.read_text(encoding="utf-8-sig")
     secao = texto.split("=== Pendências da sessão ===", 1)[1].splitlines()
     for resposta in transporte.respostas:
         for alerta in resposta.get("alertas") or []:

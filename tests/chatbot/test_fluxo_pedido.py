@@ -51,7 +51,7 @@ def item(n: int, veiculo: str, peca: str, quantidade: int) -> str:
 
 
 def _pendencias(conversa) -> list[str]:
-    return conversa.encerrar().read_text(encoding="utf-8").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
+    return conversa.encerrar().read_text(encoding="utf-8-sig").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
 
 
 def _sentra_com_um_item(nova_conversa, roteiro=None):
@@ -70,18 +70,18 @@ def test_pedido_completo_do_sentra(nova_conversa, transporte_api, tmp_path):
     assert conversa.responder("sim") == [M["M31"]]
     assert conversa.estado == "LIVRE"
     arquivo = tmp_path / "chat" / "21112026_chat_1_pedido_1.json"
-    dados = json.loads(arquivo.read_text(encoding="utf-8"))
+    dados = json.loads(arquivo.read_text(encoding="utf-8-sig"))
     assert (dados["sessao"], dados["pedido"], dados["confirmado_em"]) == ("21112026_chat_1.txt", 1, "2026-11-21T10:00:00")
     [unico] = dados["itens"]
     assert unico["quantidade"] == 2 and unico["peca"]["numero"] == "55.386.007"
     assert len(unico["peca"]["codigos_produto"]) == 2
     assert unico["veiculo"]["descricao"] == VEICULO_SENTRA and unico["veiculo"]["codigos_aplicacao"] == [34568, 34569, 34570]
     assert {a["codigo"] for a in unico["alertas"]} == {"PRECO_AUSENTE", "POSSIVEL_PRODUTO_DUPLICADO"}
-    bruto = arquivo.read_text(encoding="utf-8")
+    bruto = arquivo.read_text(encoding="utf-8-sig")
     assert "Ana" not in bruto and "90000" not in bruto
     caminho = conversa.encerrar()
     conferir_revisao_no_txt(transporte_api, caminho)
-    assert "[INFORMATIVA] pedido 1 confirmado: 21112026_chat_1_pedido_1.json (1 item)" in caminho.read_text(encoding="utf-8")
+    assert "[INFORMATIVA] pedido 1 confirmado: 21112026_chat_1_pedido_1.json (1 item)" in caminho.read_text(encoding="utf-8-sig")
 
 
 def test_escolha_direta_quando_tudo_casa(nova_conversa):
@@ -375,7 +375,7 @@ def test_json_do_veiculo_com_evidencia_e_conflito(nova_conversa, tmp_path):
     conversa.responder(texto)
     for resposta in ("2", "1", "não", "sim"):
         conversa.responder(resposta)
-    veiculo = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8"))[
+    veiculo = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8-sig"))[
         "itens"][0]["veiculo"]
     assert sorted(a["codigo_aplicacao"] for a in veiculo["aplicacoes"]) == KICKS_TODOS
     assert all(a["combustivel"]["evidencia"]["coluna"] == "Combustivel" for a in veiculo["aplicacoes"])

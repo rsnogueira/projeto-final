@@ -39,7 +39,7 @@ def test_so_controle_na_conversa_m4_sem_llm(nova_conversa):
 def test_txt_sem_controle(nova_conversa):
     conversa = nova_conversa({"oi[2J": interp("saudacao")})
     assert conversa.responder("oi\x1b[2J") == [M["M3"]]
-    texto = conversa.encerrar().read_text(encoding="utf-8")
+    texto = conversa.encerrar().read_text(encoding="utf-8-sig")
     assert "\x1b" not in texto
     assert "Usuário: oi[2J" in texto
 

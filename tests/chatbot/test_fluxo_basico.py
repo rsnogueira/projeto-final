@@ -22,7 +22,7 @@ APOS_M10_VALVULAS = [f"Não encontramos válvulas para {VEICULO_SENTRA}.", M["M2
 
 
 def _pendencias(conversa) -> list[str]:
-    texto = conversa.encerrar().read_text(encoding="utf-8")
+    texto = conversa.encerrar().read_text(encoding="utf-8-sig")
     return texto.split("=== Pendências da sessão ===\n", 1)[1].splitlines()
 
 
@@ -31,7 +31,7 @@ def test_abertura_e_identificacao(nova_conversa):
     assert conversa.iniciar() == [M["M1"], M["M2"]]
     assert conversa.responder("Ana Exemplo, (11) 90000-0000") == [M["M3"]]
     assert conversa.interpretador_falso.chamadas == []
-    linhas = conversa.encerrar().read_text(encoding="utf-8").splitlines()
+    linhas = conversa.encerrar().read_text(encoding="utf-8-sig").splitlines()
     assert linhas[:4] == [f"[10:00:00] Chatbot: {M['M1']}", f"[10:00:00] Chatbot: {M['M2']}",
                           "[10:00:00] Usuário: Ana Exemplo, (11) 90000-0000", f"[10:00:00] Chatbot: {M['M3']}"]
 

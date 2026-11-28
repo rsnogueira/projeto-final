@@ -1,7 +1,7 @@
 """TXT da sessão: saidas/chat/ddmmaaaa_chat_{#}.txt, uma linha por mensagem e a seção de pendências no fim.
 
 Cada linha é gravada e descarregada na hora, para que uma queda não perca a conversa. O arquivo é criado em modo
-"x": nunca sobrescreve outro.
+"x": nunca sobrescreve outro. A codificação é UTF-8 com BOM (leia com encoding="utf-8-sig").
 """
 
 import re
@@ -26,7 +26,9 @@ class Registro:
         padrao = re.compile(rf"^{data}_chat_(\d+)\.txt$")
         usados = [int(m.group(1)) for p in self._pasta.iterdir() if (m := padrao.match(p.name))]
         self.caminho = self._pasta / f"{data}_chat_{max(usados, default=0) + 1}.txt"
-        self._arquivo = self.caminho.open("x", encoding="utf-8")
+        # UTF-8 com BOM: sem ele, o PowerShell 5.1 (Get-Content), o Excel e outros programas do Windows leem o
+        # arquivo como ANSI (cp1252) e mostram "OlÃ¡" no lugar de "Olá". O BOM é escrito uma vez, no início.
+        self._arquivo = self.caminho.open("x", encoding="utf-8-sig")
         return self.caminho
 
     def agora(self) -> datetime:

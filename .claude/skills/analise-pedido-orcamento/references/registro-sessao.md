@@ -9,7 +9,7 @@ O chatbot da v2 grava cada sessão num arquivo TXT. O arquivo é gerado **pelo c
   - A data é a do início da sessão.
   - O `{#}` é sequencial no dia e começa em 1: o próximo número é o maior já existente naquela data mais 1.
   - Exemplos: `20112026_chat_1.txt`, `20112026_chat_2.txt`.
-- **Codificação:** UTF-8, preservando acentos.
+- **Codificação:** UTF-8 com BOM, preservando acentos. Sem o BOM, o PowerShell 5.1 (`Get-Content`), o Excel e outros programas do Windows leem o arquivo como ANSI e trocam "Olá" por "OlÃ¡". Para ler em Python, use `encoding="utf-8-sig"`.
 - **Conteúdo proibido:** a chave da LLM e qualquer outra credencial.
 
 ## Linhas da conversa

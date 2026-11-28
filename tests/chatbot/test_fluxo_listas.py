@@ -53,7 +53,7 @@ def _roteiro(**extra):
 
 
 def _pendencias(conversa) -> list[str]:
-    return conversa.encerrar().read_text(encoding="utf-8").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
+    return conversa.encerrar().read_text(encoding="utf-8-sig").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
 
 
 def test_escolha_por_numero(nova_conversa, transporte_api):
