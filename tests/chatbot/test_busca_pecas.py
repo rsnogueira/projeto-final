@@ -1,0 +1,120 @@
+"""Busca e seleção de peças (fase realizar_pedido): palavras, pares #NAC_, regra de tipo/detalhe/exato e refino."""
+
+import pytest
+
+from chatbot_vendas.api import ClienteApi
+from chatbot_vendas.realizar_pedido.busca_pecas import Opcao, agrupar_pares, palavras, refinar, selecionar
+
+
+def _valor(texto: str) -> dict:
+    return {"original": texto, "normalizado": texto}
+
+
+def produto(codigo: int, grupo: str, descricao: str, numero: str) -> dict:
+    return {"codigo_produto": codigo, "grupo": _valor(grupo), "descricao": _valor(descricao),
+            "numero_produto": _valor(numero)}
+
+
+LIVINA_SINTETICO = [
+    produto(1, "GUIAS DE VALVULA", "GUIA DE VALVULA ADM TIIDA 1.8 16V STD", "11.2594.007"),
+    produto(2, "VALVULAS PARA MOTOR", "VALVULA ADM NISSAN TIDA 18 16V", "54.484.0071"),
+    produto(3, "VALVULAS PARA MOTOR", "VALVULA ESC NISSAN TIDA 18 16V", "54.485.0071"),
+    produto(4, "EIXOS DE COMANDO", "EIXO DE COMANDO ADM NISSAN FRONTIER 2.5L 16V", "52.119.0071"),
+]
+
+
+def _numeros(selecao) -> list[str]:
+    return [o.numero for o in selecao.opcoes]
+
+
+# --- palavras e pares ---------------------------------------------------------------------------------------------
+
+def test_palavras_normaliza_singulariza_e_tira_vazias():
+    assert palavras("Bronzinas de biela +0,25") == ["BRONZINA", "BIELA", "0,25"]
+    assert palavras("jogo de anéis 0.50") == ["ANEL", "0,50"]
+    assert palavras("VALVULAS PARA MOTOR") == ["VALVULA", "MOTOR"]
+
+
+def test_par_nac_vira_uma_opcao_com_os_dois_produtos():
+    par = [produto(6809, "BRONZINA", "BRONZINA BIELA STD", "55.386.007"),
+           produto(11837, "BRONZINA", "BRONZINA BIELA STD", "#NAC_55.386.007"),
+           produto(6810, "BRONZINA", "BRONZINA MANCAL STD", "55.456.007")]
+    opcoes = agrupar_pares(par)
+    assert [(o.numero, [p["codigo_produto"] for p in o.produtos]) for o in opcoes] == [
+        ("55.386.007", [6809, 11837]), ("55.456.007", [6810])]
+    assert opcoes[0].texto() == "BRONZINA BIELA STD (55.386.007)"
+
+
+def test_nac_sem_par_mantem_o_proprio_numero():
+    assert agrupar_pares([produto(9, "BRONZINA", "BRONZINA X", "#NAC_55.1")])[0].numero == "#NAC_55.1"
+
+
+# --- regra de seleção ---------------------------------------------------------------------------------------------
+
+def test_valvula_fica_com_as_valvulas_e_exata():
+    selecao = selecionar("válvula", LIVINA_SINTETICO)
+    assert _numeros(selecao) == ["54.484.0071", "54.485.0071"]
+    assert selecao.exato is True
+
+
+def test_guia_de_valvula_fica_com_as_guias():
+    selecao = selecionar("guia de válvula", LIVINA_SINTETICO)
+    assert _numeros(selecao) == ["11.2594.007"]
+    assert selecao.exato is True
+
+
+def test_cabeca_do_pedido_manda_comando_de_valvulas_fica_com_o_eixo():
+    selecao = selecionar("comando de válvulas", LIVINA_SINTETICO)
+    assert _numeros(selecao) == ["52.119.0071"]
+    assert selecao.exato is False  # o tipo casa por uma palavra do grupo, não pela cabeça
+
+
+def test_tipo_que_nao_casa_fica_fora():
+    assert selecionar("pneu", LIVINA_SINTETICO).opcoes == []
+    assert selecionar("", LIVINA_SINTETICO).opcoes == []
+
+
+def test_detalhe_que_nao_casa_vira_aproximado():
+    selecao = selecionar("válvula de escape std", LIVINA_SINTETICO)
+    assert _numeros(selecao) == ["54.484.0071", "54.485.0071"]  # ESCAPE e STD não casam: empate no detalhe
+    assert selecao.exato is False
+
+
+def test_refinar_escolhe_pelas_palavras_da_resposta():
+    opcoes = agrupar_pares(LIVINA_SINTETICO[1:3])
+    assert [o.numero for o in refinar("a de esc", opcoes)] == ["54.485.0071"]
+    assert refinar("qualquer", opcoes) == []
+    assert len(refinar("nissan", opcoes)) == 2
+
+
+# --- base real ----------------------------------------------------------------------------------------------------
+
+SENTRA = [34568, 34569, 34570]
+FRONTIER_YD25ETI = [13823, 13824, 13979, 35368, 35369]
+LIVINA = [15568]
+KICKS = [15365, 15366, 15368, 15369, 15370, 15372, 15373, 31383, 31483, 32111, 34585, 34586]
+
+
+@pytest.fixture
+def pecas_de(transporte_api):
+    return lambda codigos: ClienteApi(transporte_api).pecas(codigos)["dados"]
+
+
+@pytest.mark.base_real
+@pytest.mark.parametrize(("codigos", "peca", "numeros", "exato"), [
+    (SENTRA, "bronzina", ["55.386.107", "55.386.007", "55.456.107", "55.456.207", "55.456.007"], True),
+    (SENTRA, "bronzina biela std", ["55.386.007"], True),
+    (SENTRA, "bronzina de biela", ["55.386.107", "55.386.007"], True),
+    (FRONTIER_YD25ETI, "bronzina de biela", ["55.455.107", "55.455.207", "55.455.007"], False),
+    (FRONTIER_YD25ETI, "anéis", ["58.263.5071", "58.263.0071"], True),
+    (LIVINA, "pistão", ["58.257.5311", "58.257.9311", "58.257.0311"], False),
+    (LIVINA, "bronzina", [], False),
+    (LIVINA, "válvula", ["54.484.0071", "54.485.0071"], True),
+    (LIVINA, "guia de válvula", ["11.2594.207", "11.2594.007", "11.2595.207", "11.2595.007"], True),
+    (KICKS, "válvula", ["11.2501.907", "11.2501.007", "23.3819.007", "23.3818.007"], False),
+])
+def test_selecao_na_base_real(pecas_de, codigos, peca, numeros, exato):
+    selecao = selecionar(peca, pecas_de(codigos))
+    assert _numeros(selecao) == numeros
+    assert selecao.exato is (exato if numeros else False)
+    assert all(isinstance(o, Opcao) and len(o.produtos) == 2 for o in selecao.opcoes)  # todos em pares #NAC_

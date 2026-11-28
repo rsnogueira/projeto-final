@@ -1,0 +1,104 @@
+"""Seleção das peças do veículo que correspondem ao pedido (determinística, sem LLM).
+
+As peças vêm de POST /v1/veiculos/pecas. A regra (desenho de 2026-11-28, decisão 9 do usuário: "tipo certo, aviso
+se aproximado"):
+1. tipo: 3 se a cabeça do pedido (a primeira palavra) é a cabeça do grupo; 2 se é outra palavra do grupo; 0 fica
+   fora. Ficam os de maior tipo;
+2. detalhe: quantas palavras do pedido aparecem na descrição. Ficam os de maior detalhe;
+3. exato: tipo 3 e todas as palavras do pedido no grupo ou na descrição. Só com exato há escolha direta.
+Os pares "número" × "#NAC_número" com a mesma descrição viram uma opção só (P4 continua aberta).
+"""
+
+import re
+from dataclasses import dataclass
+
+from chatbot_vendas.conferencia import singularizar
+from chatbot_vendas.texto import normalizar
+
+_PALAVRA = re.compile(r"[A-Z0-9]+(?:[.,][0-9]+)*")
+PALAVRAS_VAZIAS = frozenset({"DE", "DA", "DO", "DAS", "DOS", "PARA", "COM", "O", "A", "OS", "AS", "UM", "UMA", "E",
+                             "C", "EM", "NO", "NA", "JOGO", "PECA"})
+PREFIXO_NAC = "#NAC_"
+
+
+def palavras(texto: str) -> list[str]:
+    """Palavras normalizadas, no singular e sem as vazias; nos números, o ponto vira vírgula (0.25 = +0,25)."""
+    achadas = (singularizar(p.replace(".", ",")) for p in _PALAVRA.findall(normalizar(texto or "")))
+    return [p for p in achadas if p not in PALAVRAS_VAZIAS]
+
+
+def _normalizado(produto: dict, campo: str) -> str:
+    return (produto.get(campo) or {}).get("normalizado") or ""
+
+
+@dataclass(frozen=True)
+class Opcao:
+    """Uma linha da lista: um produto ou um par "número" × "#NAC_número" com a mesma descrição."""
+
+    descricao: str
+    numero: str
+    produtos: tuple[dict, ...]
+
+    def texto(self) -> str:
+        return f"{self.descricao} ({self.numero})"
+
+    @property
+    def codigos_produto(self) -> list[int]:
+        return [p["codigo_produto"] for p in self.produtos]
+
+
+@dataclass(frozen=True)
+class Selecao:
+    opcoes: list[Opcao]
+    exato: bool
+
+
+def agrupar_pares(produtos: list[dict]) -> list[Opcao]:
+    """Agrupa por (descrição normalizada, número sem #NAC_), na ordem em que a API devolveu."""
+    grupos: dict[tuple[str, str], list[dict]] = {}
+    for produto in produtos:
+        numero = _normalizado(produto, "numero_produto")
+        base = numero.removeprefix(PREFIXO_NAC)
+        grupos.setdefault((_normalizado(produto, "descricao"), base), []).append(produto)
+    opcoes = []
+    for (descricao, _base), membros in grupos.items():
+        numeros = [_normalizado(p, "numero_produto") for p in membros]
+        numero = next((n for n in numeros if not n.startswith(PREFIXO_NAC)), numeros[0])
+        opcoes.append(Opcao(descricao=descricao, numero=numero, produtos=tuple(membros)))
+    return opcoes
+
+
+def _tipo(pedido: list[str], grupo: list[str]) -> int:
+    if not pedido or not grupo:
+        return 0
+    if pedido[0] == grupo[0]:
+        return 3
+    return 2 if pedido[0] in grupo[1:] else 0
+
+
+def selecionar(peca: str, produtos: list[dict]) -> Selecao:
+    pedido = palavras(peca)
+    avaliados = []
+    for produto in produtos:
+        grupo = palavras(_normalizado(produto, "grupo"))
+        descricao = set(palavras(_normalizado(produto, "descricao")))
+        tipo = _tipo(pedido, grupo)
+        if tipo:
+            detalhe = sum(1 for p in pedido if p in descricao)
+            exato = tipo == 3 and all(p in descricao or p in grupo for p in pedido)
+            avaliados.append((tipo, detalhe, exato, produto))
+    if not avaliados:
+        return Selecao(opcoes=[], exato=False)
+    maior_tipo = max(a[0] for a in avaliados)
+    avaliados = [a for a in avaliados if a[0] == maior_tipo]
+    maior_detalhe = max(a[1] for a in avaliados)
+    avaliados = [a for a in avaliados if a[1] == maior_detalhe]
+    return Selecao(opcoes=agrupar_pares([a[3] for a in avaliados]), exato=all(a[2] for a in avaliados))
+
+
+def refinar(texto: str, opcoes: list[Opcao]) -> list[Opcao]:
+    """Opções com o maior número de palavras da resposta na descrição (pelo menos uma); senão, nenhuma."""
+    resposta = palavras(texto)
+    contagem = [(sum(1 for p in resposta if p in set(palavras(o.descricao))), o) for o in opcoes]
+    maior = max((c for c, _ in contagem), default=0)
+    return [o for c, o in contagem if c == maior] if maior else []
