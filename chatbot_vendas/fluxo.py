@@ -158,17 +158,23 @@ class Conversa(EtapasPedido):
 
     @staticmethod
     def _conferir(interpretacao: Interpretacao, texto: str) -> Interpretacao:
-        """Troca cada valor extraído pelo trecho do texto do usuário que ele corresponde, ou descarta (o ano é
-        conferido em classificar_ano). Assim, nada escrito pela LLM chega a uma resposta."""
+        """Troca cada valor extraído pelo trecho do texto do usuário que ele corresponde, ou descarta. O ano fica só se
+        estiver escrito no texto (a validação dos 4 algarismos é de classificar_ano): a LLM recebe o pedido atual no
+        contexto e pode repeti-lo, e um ano repetido não pode parecer um veículo novo. Assim, nada escrito pela LLM
+        chega a uma resposta nem decide o fluxo."""
 
         def manter(valor: str | None) -> str | None:
             return trecho_no_texto(valor, texto) if valor else None
 
+        def ano(valor: str | None) -> str | None:
+            return valor if valor and classificar_ano(valor, texto)[0] != "ausente" else None
+
         def pecas(lista: list[PecaPedida]) -> list[PecaPedida]:
             return [PecaPedida(nome=nome, quantidade=manter(p.quantidade)) for p in lista if (nome := manter(p.nome))]
 
-        veiculos = [v.model_copy(update={"modelo": manter(v.modelo), "motorizacao": manter(v.motorizacao),
-                                         "combustivel": manter(v.combustivel), "pecas": pecas(v.pecas)})
+        veiculos = [v.model_copy(update={"modelo": manter(v.modelo), "ano": ano(v.ano),
+                                         "motorizacao": manter(v.motorizacao), "combustivel": manter(v.combustivel),
+                                         "pecas": pecas(v.pecas)})
                     for v in interpretacao.veiculos]
         perguntas = [p.model_copy(update={"nome": manter(p.nome)}) for p in interpretacao.perguntas]
         perguntas = [p for p in perguntas if p.nome or p.tipo in ("tipo_de_pergunta", "fornecedor")]

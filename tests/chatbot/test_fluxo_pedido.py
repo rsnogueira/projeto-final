@@ -381,3 +381,19 @@ def test_json_do_veiculo_com_evidencia_e_conflito(nova_conversa, tmp_path):
     assert all(a["combustivel"]["evidencia"]["coluna"] == "Combustivel" for a in veiculo["aplicacoes"])
     assert [a["codigo"] for a in veiculo["alertas"]] == ["COMBUSTIVEL_CONFLITANTE"]
     assert "usuário" in veiculo["origem"]["modelo"] and "usuário" in veiculo["origem"]["ano"]
+
+
+# --- sessão real (2026-11-28): o Gemini repete o veículo do contexto -------------------------------------------
+
+def test_peca_nova_com_o_veiculo_do_contexto_repetido_pela_llm(nova_conversa, transporte_api):
+    """O contexto enviado à LLM traz modelo e ano do pedido atual; o Gemini real os devolve em `veiculos` mesmo sem
+    estarem na mensagem ("bronzina"). Só vale o que está no texto do usuário: é peça nova no mesmo veículo."""
+    pedido = "Preciso de um pistão para o March 2017"
+    conversa = nova_conversa({pedido: interp(veiculos=[veic("March", "2017", pecas=["pistão"])]),
+                              "bronzina": interp(veiculos=[veic("March", "2017", pecas=["bronzina"])])})
+    assert conversa.responder(pedido)[0].startswith(M["M8"])
+    respostas = conversa.responder("3")
+    assert respostas[1:] == ["Não encontramos pistão para NISSAN MARCH, 2017, motor HR16 - 1.6L 16V DOHC L4, FLEX.", M28]
+    buscas = sum(1 for caminho, _ in transporte_api.chamadas if caminho == "/v1/veiculos/motorizacoes")
+    assert conversa.responder("bronzina")[0].startswith("Encontrei estas opções de bronzina para o seu veículo.")
+    assert sum(1 for caminho, _ in transporte_api.chamadas if caminho == "/v1/veiculos/motorizacoes") == buscas
