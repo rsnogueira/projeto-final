@@ -107,7 +107,7 @@ A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa d
 
 - **Incompreensível** (sequência aleatória de letras, mensagem vazia, texto sem sentido): M4.
 - **Fora do tema** (clima, futebol, pedidos que não envolvem peça de motor nem uma pergunta aceitável): M5.
-- **Peça que não é de motor** (pneu, retrovisor, para-choque): M5. Na dúvida sobre se a peça é de motor, siga o fluxo; a v2 não consulta peças.
+- **Peça que não é de motor** (pneu, retrovisor, para-choque): M5. Na dúvida sobre se a peça é de motor, siga o fluxo; a busca de peças do veículo diz se ela existe (M29 quando não existe).
 - **Saudação ou agradecimento** ("oi", "obrigado"): M3.
 - **Pergunta aceitável:** etapa 3.
 - **Pedido de peça:** etapa 4.
@@ -146,8 +146,8 @@ Responda cada pergunta da mensagem, na ordem em que aparece.
 
 ### Depois de um veículo concluído
 
-Vale depois de M10 + M11, M7 ou M20 (decisão do usuário):
-- **Mensagem só com uma peça nova** ("e o pistão?"): reaproveita o veículo já identificado e responde só a M11 com a nova peça, sem nova busca.
+Vale depois da M10 (inclusive durante o pedido), da M7 ou da M20 (decisão do usuário):
+- **Mensagem só com uma peça nova** ("e o pistão?"): reaproveita o veículo já identificado e busca a peça nele (fase realizar_pedido), sem nova identificação.
 - **Modelo novo** ("e para o Kicks?"): começa outro veículo, reaproveita a peça e pede o ano (M6).
 - Motor e combustível escolhidos **nunca** passam de um veículo para outro.
 
@@ -187,7 +187,7 @@ A mesma regra vale para a motorização informada no pedido (etapa 5) e para a r
 
 ### Tentativas inválidas (decisão do usuário)
 
-Enquanto há uma pergunta pendente (M6, M23, M8, M9 ou M18), **toda mensagem que não a responde conta como tentativa inválida**: número fora da faixa, texto que casa com nenhum ou com vários itens, pergunta aceitável, saudação, assunto fora do tema, mensagem incompreensível ou pedido novo.
+Enquanto há uma pergunta pendente (M6, M23, M8, M9 ou M18; as do pedido têm regras próprias em "Fase realizar_pedido"), **toda mensagem que não a responde conta como tentativa inválida**: número fora da faixa, texto que casa com nenhum ou com vários itens, pergunta aceitável, saudação, assunto fora do tema, mensagem incompreensível ou pedido novo.
 - O chatbot repete a pergunta pendente, sem responder à outra coisa.
 - Na **terceira** tentativa inválida seguida, o pedido se encerra:
   - M20 nas listas de motor e de combustível;
@@ -212,5 +212,61 @@ O estado e os dados da conversa são mantidos. A próxima mensagem é tratada no
 4. **Correspondência de modelo com baixa confiança** (`CORRESPONDENCIA_PARCIAL_MODELO`, por exemplo "livina" casando "GRAND LIVINA"). Decisão do usuário na pendência P17:
    - **Se houver aplicações de confiança alta e de baixa:** use só as de alta. Tire dos candidatos as aplicações de baixa (`aplicacoes[].correspondencia.confianca`) e descarte o candidato que ficar sem aplicação. Refaça a lista de combustíveis pelas aplicações mantidas e decida o motor com o que sobrou. Registre a pendência `CORRESPONDENCIA_PARCIAL_MODELO` com as aplicações descartadas.
    - **Se todas forem de baixa:** siga com elas, registre a pendência e, na M10, use como `MODELO` a descrição normalizada da aplicação do candidato escolhido.
-5. **Mais de um veículo na mesma mensagem:** M18 com a lista dos veículos, **antes** de pedir qualquer dado que falte. Os itens usam o formato `{dados do veículo}` com o que o usuário informou. Trate um por vez: depois da escolha, colete o que faltar (M6) e siga a etapa 5. Ao terminar o primeiro (M11, M7 ou M20), siga com o próximo usando M19. Várias peças para o mesmo veículo são coletadas juntas e aparecem juntas em M11.
+5. **Mais de um veículo na mesma mensagem:** M18 com a lista dos veículos, **antes** de pedir qualquer dado que falte. Os itens usam o formato `{dados do veículo}` com o que o usuário informou. Trate um por vez: depois da escolha, colete o que faltar (M6) e siga a etapa 5. Ao terminar o primeiro (fim das peças dele, M7 ou M20), siga com o próximo usando M19. Várias peças para o mesmo veículo são coletadas juntas e tratadas uma por vez no pedido.
 6. **Falha técnica** (API fora do ar, erro HTTP, resposta inválida da LLM): M22. Registre a falha nas pendências e mantenha o estado. Não responda de memória.
+
+## Fase realizar_pedido (v3)
+
+Decisões do usuário de 2026-11-28; desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`. O objetivo é um pedido confirmado, com peça, veículo e quantidade de cada item, para a fase `preparar_orcamento`. Nada de preço aqui.
+
+### Busca
+
+- `POST /v1/veiculos/pecas` com os `codigos_aplicacao` do candidato escolhido, depois da P17. Uma chamada por veículo.
+- **Combustível conflitante** (o mesmo motor com combustíveis diferentes na base): use todas as aplicações do motor. Se o combustível veio no pedido, a busca de motorizações veio filtrada e esconde o conflito: consulte de novo sem o combustível e, se o mesmo `chave_motor` tiver mais de um combustível, use todas as aplicações dele. Registre `[INFORMATIVA]`.
+
+### Regra de seleção (determinística)
+
+As palavras são normalizadas, no singular e sem as vazias (de, da, do, para, com, o, a, um, uma, e, jogo, peça...). A **cabeça** de um texto é a sua primeira palavra.
+1. **Tipo** (decisão do usuário: "tipo certo"):
+   - 3 quando a cabeça do pedido é a cabeça do grupo da peça ("bronzina" em BRONZINA, "guia de válvula" em GUIAS DE VALVULA);
+   - 2 quando a cabeça do pedido é outra palavra do grupo ("pistão" em ANEIS DE PISTAO, "válvula" em SEDES DE VALVULA, "comando de válvulas" em EIXOS DE COMANDO);
+   - 0 nos demais casos, e esses ficam fora.
+
+   Fica só o maior tipo. Por quê: em "comando de válvulas", válvula é qualificador, e oferecer válvulas seria errar o tipo.
+2. **Detalhe:** fica só quem tem mais palavras do pedido na descrição.
+3. **Exato:** tipo 3 e todas as palavras do pedido no grupo ou na descrição.
+4. **Resultado:**
+   - nenhuma peça: M29;
+   - exato com uma linha: escolha direta;
+   - exato com várias: M26;
+   - não exato: M34 ("opções mais próximas"), sempre com lista e com `[INFORMATIVA]`.
+
+Cada linha é `{descrição} ({número})`. Um par "número" × "`#NAC_`número" com a mesma descrição é uma linha só.
+
+### Estados e respostas
+
+As respostas curtas são entendidas sem LLM:
+- número da lista;
+- texto que refina a lista: fica a opção com mais palavras casadas;
+- quantidade de 1 a 999, ou por extenso de "um/uma" a "dez", com "unidade(s)", "peça(s)" ou "jogo(s)" opcionais;
+- "sim" e "não";
+- "tirar o N" e "item N: Q".
+
+Pedido novo (peça ou veículo) sai do estado atual e segue como no início, **mantendo o pedido**. Pergunta aceitável é respondida, e a pergunta pendente se repete sem contar tentativa. O resto conta como tentativa inválida; a terceira seguida encerra a etapa.
+
+| Estado | Mensagem | Resposta válida | Inválida | Na 3ª inválida |
+|---|---|---|---|---|
+| escolha da peça | M26 ou M34 | número, refino ou negativa (M37) | repete a lista | M37 e a próxima peça |
+| quantidade | M27 | 1 a 999 (M39) ou negativa (M37) | M33 | M37 e a próxima peça |
+| mais peças | M28, ou M35 | peça (mesmo veículo), outro veículo, "sim" (M6 da peça) ou negativa | repete | fecha o veículo |
+| validação | M30 | "sim" (M31 e JSON), "não" (M32) ou comando de ajuste | repete a M30 | M38; o pedido continua em aberto |
+| ajuste | M32 | comando de ajuste (volta à M30), ou "pronto" ou negativa (M30) | repete a M32 | M30 |
+
+- **Fechar o veículo:**
+  - com outro veículo da M18 pendente: M19 e o próximo;
+  - senão, com itens no pedido: M30;
+  - senão: M36.
+- **Veículo que termina sem M10** (M7, M20 ou M24) com itens no pedido: M35.
+- **Ajuste que esvazia o pedido:** M36.
+- **Peças na fila:** a M29 de uma peça não para a fila; a próxima peça vem na mesma resposta.
+- **Cada inclusão é uma linha nova** do pedido.

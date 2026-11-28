@@ -48,7 +48,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 - FIPE: a consulta pelo servidor MCP `fipex` (`.mcp.json`) pode ser usada para dar precisão à identificação e à confirmação do veículo, nos limites de "Confiabilidade dos dados".
 
 ### v3 — fase `realizar_pedido`
-- Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido sem preço e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências.
+- Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido sem preço e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências. Desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
 - Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada, em plano próprio. Onde guardar o cadastro se decide nesse plano: o banco é somente leitura e alterá-lo exige autorização explícita.
 - Estoque: peça sem estoque é informada ao cliente e não entra no pedido. A base não tem dado de estoque, então a regra fica pendente até existir uma fonte autorizada (P21 em `docs/pendencias.md`).
 
@@ -90,7 +90,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 .venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também CHATBOT_TESTE_LLM_REAL=1)
 ```
 
-Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `__main__` (terminal); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
+Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `__main__` (terminal); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
 
 ## Processo de trabalho do agente
 
