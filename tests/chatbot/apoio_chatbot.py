@@ -3,13 +3,19 @@
 import json
 from pathlib import Path
 
-from chatbot_vendas.interpretacao import Interpretacao, PerguntaAceitavel, VeiculoPedido
+from chatbot_vendas.interpretacao import Interpretacao, PecaPedida, PerguntaAceitavel, VeiculoPedido
 
 IDENTIFICACAO = "Ana Exemplo, (11) 90000-0000"
 
 
+def pecas_pedidas(pecas) -> list[PecaPedida]:
+    """Nos roteiros, uma peça pode ser só o nome ("bronzina") ou uma PecaPedida com a quantidade."""
+    return [p if isinstance(p, PecaPedida) else PecaPedida(nome=p, quantidade=None) for p in pecas or []]
+
+
 def veic(modelo=None, ano=None, motorizacao=None, combustivel=None, pecas=None) -> VeiculoPedido:
-    return VeiculoPedido(modelo=modelo, ano=ano, motorizacao=motorizacao, combustivel=combustivel, pecas=pecas or [])
+    return VeiculoPedido(modelo=modelo, ano=ano, motorizacao=motorizacao, combustivel=combustivel,
+                         pecas=pecas_pedidas(pecas))
 
 
 def perg(tipo, nome=None) -> PerguntaAceitavel:
@@ -18,7 +24,7 @@ def perg(tipo, nome=None) -> PerguntaAceitavel:
 
 def interp(intencao="pedido", veiculos=None, perguntas=None, pecas_gerais=None, compreensivel=True) -> Interpretacao:
     return Interpretacao(compreensivel=compreensivel, intencao=intencao, perguntas=perguntas or [],
-                         veiculos=veiculos or [], pecas_gerais=pecas_gerais or [])
+                         veiculos=veiculos or [], pecas_gerais=pecas_pedidas(pecas_gerais))
 
 
 class InterpretadorFalso:

@@ -16,12 +16,17 @@ class PerguntaAceitavel(BaseModel):
     nome: str | None
 
 
+class PecaPedida(BaseModel):
+    nome: str
+    quantidade: str | None
+
+
 class VeiculoPedido(BaseModel):
     modelo: str | None
     ano: str | None
     motorizacao: str | None
     combustivel: str | None
-    pecas: list[str]
+    pecas: list[PecaPedida]
 
 
 class Interpretacao(BaseModel):
@@ -29,7 +34,7 @@ class Interpretacao(BaseModel):
     intencao: Literal["pedido", "pergunta", "saudacao", "nao_sei", "correcao", "fora_do_tema", "outra"]
     perguntas: list[PerguntaAceitavel]
     veiculos: list[VeiculoPedido]
-    pecas_gerais: list[str]
+    pecas_gerais: list[PecaPedida]
 
 
 class Interpretador(Protocol):
@@ -47,7 +52,9 @@ Regras:
 - Modelo: o nome do veículo como escrito, incluindo a marca se ela vier junto ("Nissan Frontier"). Não separe marca e modelo.
 - Motorização: o que o usuário disser do motor (código, cilindrada, válvulas), como escrito.
 - Combustível: só se o usuário citar um (flex, gasolina, diesel...), como escrito.
-- Peças: os nomes das peças como escritos. Peças citadas sem veículo vão em pecas_gerais.
+- Peças: cada peça com o nome como escrito e a quantidade, se o usuário disser
+  ("2 bronzinas" → nome "bronzinas", quantidade "2"); sem quantidade, null. Peças citadas sem veículo vão em
+  pecas_gerais.
 - Mais de um veículo na mesma mensagem: um item em veiculos para cada um, com as suas peças.
 - compreensivel=false para texto sem sentido. intencao:
   pedido (pede peça ou orçamento), pergunta (fornecedor, fabricante, modelo atendido ou tipo de pergunta atendida),

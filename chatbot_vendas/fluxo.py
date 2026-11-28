@@ -19,7 +19,7 @@ from chatbot_vendas.conferencia import aparece_no_texto, classificar_ano, mascar
 from chatbot_vendas.entrada import limpar_entrada, limpar_saida
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.identificacao import extrair_identificacao
-from chatbot_vendas.interpretacao import Interpretacao, Interpretador, PerguntaAceitavel, VeiculoPedido
+from chatbot_vendas.interpretacao import Interpretacao, Interpretador, PecaPedida, PerguntaAceitavel, VeiculoPedido
 from chatbot_vendas.mensagens import MENSAGENS, dados_do_veiculo, descrever_faltantes, formatar, juntar, lista_numerada
 from chatbot_vendas.pendencias import Pendencias
 from chatbot_vendas.registro import Registro
@@ -50,7 +50,7 @@ class Pedido:
     ano_invalido: bool = False
     motorizacao: str | None = None
     combustivel: str | None = None
-    pecas: list[str] = field(default_factory=list)
+    pecas: list[PecaPedida] = field(default_factory=list)
 
     def faltantes(self) -> list[str]:
         return [campo for campo, valor in (("modelo", self.modelo), ("ano", self.ano), ("peca", self.pecas))
@@ -58,7 +58,7 @@ class Pedido:
 
     def contexto(self) -> dict:
         return {"modelo": self.modelo, "ano": self.ano, "motorizacao": self.motorizacao,
-                "combustivel": self.combustivel, "pecas": self.pecas}
+                "combustivel": self.combustivel, "pecas": [p.nome for p in self.pecas]}
 
     def descrever(self) -> str:
         """{dados do veículo} com o que o usuário informou (itens da M18 e M19)."""
@@ -158,15 +158,17 @@ class Conversa:
         def manter(valor: str | None) -> str | None:
             return trecho_no_texto(valor, texto) if valor else None
 
+        def pecas(lista: list[PecaPedida]) -> list[PecaPedida]:
+            return [PecaPedida(nome=nome, quantidade=manter(p.quantidade)) for p in lista if (nome := manter(p.nome))]
+
         veiculos = [v.model_copy(update={"modelo": manter(v.modelo), "motorizacao": manter(v.motorizacao),
-                                         "combustivel": manter(v.combustivel),
-                                         "pecas": [t for p in v.pecas if (t := manter(p))]})
+                                         "combustivel": manter(v.combustivel), "pecas": pecas(v.pecas)})
                     for v in interpretacao.veiculos]
         perguntas = [p.model_copy(update={"nome": manter(p.nome)}) for p in interpretacao.perguntas]
         perguntas = [p for p in perguntas if p.nome or p.tipo in ("tipo_de_pergunta", "fornecedor")]
         return interpretacao.model_copy(update={
             "veiculos": veiculos, "perguntas": perguntas,
-            "pecas_gerais": [t for p in interpretacao.pecas_gerais if (t := manter(p))],
+            "pecas_gerais": pecas(interpretacao.pecas_gerais),
         })
 
     def _carregar_fabricantes(self) -> dict[str, int]:
@@ -333,13 +335,13 @@ class Conversa:
             self._pedido.pecas = list(self._ultimo["pedido"].pecas)
         return self._continuar()
 
-    def _reaproveitar_veiculo(self, pecas: list[str]) -> list[str]:
-        pecas = [p.lower() for p in pecas]
-        for peca in pecas:
+    def _reaproveitar_veiculo(self, pecas: list[PecaPedida]) -> list[str]:
+        nomes = [p.nome.lower() for p in pecas]
+        for peca in nomes:
             self.pendencias.adicionar("PEÇA NÃO CONSULTADA", f"{peca}: consulta de peças fora da v2")
         assert self._ultimo is not None
-        self._ultimo["pedido"] = replace(self._ultimo["pedido"], pecas=pecas)
-        return [formatar("M11", peca=juntar(pecas))]
+        self._ultimo["pedido"] = replace(self._ultimo["pedido"], pecas=list(pecas))
+        return [formatar("M11", peca=juntar(nomes))]
 
     @staticmethod
     def _preencher(pedido: Pedido, veiculo: VeiculoPedido | None, pecas_gerais: list[str], texto: str,
@@ -460,7 +462,7 @@ class Conversa:
             modelo = (consulta.get("modelo") or {}).get("normalizado") or ""
         ano = (consulta.get("ano") or {}).get("normalizado") or ""
         veiculo = dados_do_veiculo(modelo, ano, fabricante, self._texto_motor(candidato), combustivel)
-        pecas = [p.lower() for p in self._pedido.pecas]
+        pecas = [p.nome.lower() for p in self._pedido.pecas]
         for peca in pecas:
             self.pendencias.adicionar("PEÇA NÃO CONSULTADA", f"{peca}: consulta de peças fora da v2")
         if self._confirmador:

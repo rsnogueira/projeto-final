@@ -122,3 +122,19 @@ def test_parte_do_nome_com_pontuacao():
 def test_telefone_com_espaco_no_nove_e_cpf_com_espacos():
     assert mascarar("ligue 11 9 8888-7777", None, None) == "ligue [TELEFONE]"
     assert mascarar("cpf 123 456 789 00", None, None) == "cpf [CPF]"
+
+
+def test_conversa_confere_a_quantidade_contra_o_texto():
+    from apoio_chatbot import interp, veic
+
+    from chatbot_vendas.fluxo import Conversa
+    from chatbot_vendas.interpretacao import PecaPedida
+
+    interpretacao = interp(veiculos=[veic("Sentra", "2016", pecas=[PecaPedida(nome="bronzinas", quantidade="2")])],
+                           pecas_gerais=[PecaPedida(nome="anel", quantidade="duas")])
+    com = Conversa._conferir(interpretacao, "2 bronzinas do Sentra 2016 e duas unidades de anel")
+    sem = Conversa._conferir(interpretacao, "bronzinas do Sentra 2016 e anel")
+    assert [(p.nome, p.quantidade) for p in com.veiculos[0].pecas + com.pecas_gerais] == [("bronzinas", "2"),
+                                                                                        ("anel", "duas")]
+    assert [(p.nome, p.quantidade) for p in sem.veiculos[0].pecas + sem.pecas_gerais] == [("bronzinas", None),
+                                                                                        ("anel", None)]
