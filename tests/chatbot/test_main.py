@@ -64,7 +64,7 @@ def test_sessao_curta_grava_txt(tmp_path, transporte_api):
     assert saidas[-1].startswith("Sessão gravada em ") and saidas[-1].endswith("_chat_1.txt")
     txt = _txt(tmp_path)
     assert f"Usuário: {SENTRA}" in txt and "Usuário: sair" not in txt
-    assert "[PEÇA NÃO CONSULTADA] válvulas: consulta de peças fora da v2" in txt
+    assert "[PEÇA NÃO ENCONTRADA] válvulas: NISSAN SENTRA, 2016, motor CVVTCS 2.0 L 16V DOHC L4, FLEX" in txt
 
 
 @pytest.mark.base_real
@@ -73,7 +73,8 @@ def test_ctrl_c_grava_pendencias(tmp_path, transporte_api):
                   entrada=_entrada(IDENTIFICACAO, SENTRA, interromper=True), transporte=transporte_api,
                   interpretador=InterpretadorFalso(ROTEIRO))
     assert codigo == 0
-    assert "=== Pendências da sessão ===\n[PEÇA NÃO CONSULTADA] válvulas" in _txt(tmp_path)
+    txt = _txt(tmp_path)
+    assert "[PEÇA NÃO ENCONTRADA] válvulas" in txt.split("=== Pendências da sessão ===\n", 1)[1]
 
 
 @pytest.mark.base_real

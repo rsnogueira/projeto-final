@@ -15,7 +15,9 @@ LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"
 LISTA_MARCH_2015 = ("O motor do seu veículo é um destes da lista?\n1. D4D HI-POWER 1.0 16V L4 SOHC\n2. D4D 1.0 L 16V DOHC L4\n"
                     "3. HR10 1.0 12V L3 DOHC\n4. HR16DE - 1.6L 16V DOHC L4\n5. HR16 - 1.6L 16V DOHC L4")
 M10_MARCH_HR16 = "Veículo encontrado com sucesso: NISSAN MARCH, 2015, motor HR16 - 1.6L 16V DOHC L4, FLEX."
-M11_BRONZINA = "A consulta da peça bronzina ainda não está disponível nesta versão. Posso ajudar em algo mais?"
+M26_MARCH_HR16 = ("Encontrei estas opções de bronzina para o seu veículo. Qual delas você deseja?\n"
+                  "1. BRONZINA BIELA NISSAN 1.6 16V HR16DE +0,50 (55.387.207)\n"
+                  "2. BRONZINA BIELA NISSAN 1.6 16V HR16DE STD (55.387.007)")
 DOIS = "bronzina do March 2015 e do Kicks 2018"
 ROTEIRO_DOIS = {DOIS: interp(veiculos=[veic("March", "2015", pecas=["bronzina"]), veic("Kicks", "2018", pecas=["bronzina"])])}
 M18_DOIS = "Recebi pedidos para mais de um veículo. Por qual deles começamos?\n1. MARCH, 2015\n2. KICKS, 2018"
@@ -50,7 +52,7 @@ def test_c1_peca_vem_do_texto_do_usuario(nova_conversa):
     texto = "bronzina do March 2015 HR16"
     sujeira = "bronzina\r\x1b[@\x07\x08  ✅ ᴀᴄᴇꜱꜱᴇ"
     conversa = nova_conversa({texto: interp(veiculos=[veic("March", "2015", "HR16", pecas=[sujeira])])})
-    assert conversa.responder(texto) == [M10_MARCH_HR16, M11_BRONZINA]
+    assert conversa.responder(texto) == [M10_MARCH_HR16, M26_MARCH_HR16]
     conteudo = conversa.encerrar().read_text(encoding="utf-8")
     assert not any(c in conteudo for c in "\r\x1b\x07\x08 ✅")
 
@@ -100,12 +102,15 @@ def test_i4_falha_no_segundo_veiculo_desfaz_a_rodada(nova_conversa, transporte_a
                                                        veic("Kicks", "2018", pecas=["bronzina"])])},
                              transporte=transporte)
     conversa.responder(texto)
+    assert conversa.responder("1") == [M10_MARCH_HR16, M26_MARCH_HR16]
+    assert conversa.responder("nenhuma") == ["A peça bronzina não entrou no pedido.", M["M28"]]
+    # o Kicks é buscado quando o cliente encerra as peças do March: a falha ali desfaz a rodada inteira
     transporte.falhar_quando = lambda caminho, parametros: parametros.get("modelo") == "KICKS"
-    assert conversa.responder("1") == [M["M22"]]
-    assert conversa.estado == "ESCOLHA_VEICULO"
+    assert conversa.responder("não") == [M["M22"]]
+    assert conversa.estado == "MAIS_PECAS"
     transporte.falhar_quando = None
-    assert conversa.responder("1") == [M10_MARCH_HR16, M11_BRONZINA, "Vamos agora ao próximo veículo: KICKS, 2018.",
-                                       "O combustível do seu veículo é um destes da lista?\n1. FLEX\n2. GASOLINA"]
+    assert conversa.responder("não") == ["Vamos agora ao próximo veículo: KICKS, 2018.",
+                                         "O combustível do seu veículo é um destes da lista?\n1. FLEX\n2. GASOLINA"]
 
 
 # --- I5: M18 não mexe no veículo anterior e a M24 encerra a lista --------------------------------------------------

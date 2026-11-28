@@ -7,7 +7,7 @@ repetição; os eventos da conversa entram nas outras categorias.
 import json
 from typing import Any
 
-CATEGORIAS = ("REVISÃO", "AMBIGUIDADE", "DADO AUSENTE", "PEÇA NÃO CONSULTADA", "INFORMATIVA", "FIPE", "FALHA")
+CATEGORIAS = ("REVISÃO", "AMBIGUIDADE", "DADO AUSENTE", "PEÇA NÃO ENCONTRADA", "INFORMATIVA", "FIPE", "FALHA")
 
 
 def _valor(valor: Any) -> str:

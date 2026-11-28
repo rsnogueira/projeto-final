@@ -44,8 +44,8 @@ def test_atencao_nao_entra():
 
 def test_adicionar_deduplica_e_mantem_ordem():
     pendencias = Pendencias()
-    pendencias.adicionar("PEÇA NÃO CONSULTADA", "válvulas: consulta de peças fora da v2")
+    pendencias.adicionar("PEÇA NÃO ENCONTRADA", "válvulas: NISSAN SENTRA, 2016")
     pendencias.adicionar("AMBIGUIDADE", "5 motores candidatos; escolha do usuário: 3")
-    pendencias.adicionar("PEÇA NÃO CONSULTADA", "válvulas: consulta de peças fora da v2")
-    assert pendencias.linhas() == ["[PEÇA NÃO CONSULTADA] válvulas: consulta de peças fora da v2",
+    pendencias.adicionar("PEÇA NÃO ENCONTRADA", "válvulas: NISSAN SENTRA, 2016")
+    assert pendencias.linhas() == ["[PEÇA NÃO ENCONTRADA] válvulas: NISSAN SENTRA, 2016",
                                    "[AMBIGUIDADE] 5 motores candidatos; escolha do usuário: 3"]

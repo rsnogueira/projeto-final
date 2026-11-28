@@ -29,6 +29,10 @@ class Registro:
         self._arquivo = self.caminho.open("x", encoding="utf-8")
         return self.caminho
 
+    def agora(self) -> datetime:
+        """O relógio do registro (fixo nos testes), usado também no JSON do pedido."""
+        return self._agora()
+
     def _gravar(self, texto: str) -> None:
         if self._arquivo is None:
             raise RuntimeError("registro não aberto")

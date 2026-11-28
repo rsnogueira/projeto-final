@@ -16,7 +16,9 @@ LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"
                        "1. 4.07 TCE SPRINT 2.8 12V L4 SOHC\n2. M9T - 2.3L 16V DOHC L4\n3. SPRINT EURO 3 2.8 L 12V SOHC L4\n"
                        "4. YD25 SELL 2.5L 16V\n5. YD25DDTI / YD25ETI 2.5L 16V DOHC L4\n6. YD25ETI 2.5 16V L4 DOHC")
 M10_SENTRA = "Veículo encontrado com sucesso: NISSAN SENTRA, 2016, motor CVVTCS 2.0 L 16V DOHC L4, FLEX."
-M11_VALVULAS = "A consulta da peça válvulas ainda não está disponível nesta versão. Posso ajudar em algo mais?"
+VEICULO_SENTRA = "NISSAN SENTRA, 2016, motor CVVTCS 2.0 L 16V DOHC L4, FLEX"
+# fase realizar_pedido: a base não tem válvulas para o Sentra 2016 (só bronzinas), então vem a M29 e a M28
+APOS_M10_VALVULAS = [f"Não encontramos válvulas para {VEICULO_SENTRA}.", M["M28"]]
 
 
 def _pendencias(conversa) -> list[str]:
@@ -100,9 +102,9 @@ def test_nao_encontrado(nova_conversa, transporte_api):
 def test_encontrado_sentra_2016(nova_conversa, transporte_api):
     texto = "Quero o preço das válvulas do motor do Sentra 2016."
     conversa = nova_conversa({texto: interp(veiculos=[veic("Sentra", "2016", pecas=["válvulas"])])})
-    assert conversa.responder(texto) == [M10_SENTRA, M11_VALVULAS]
-    assert not any("/pecas" in caminho for caminho, _ in transporte_api.chamadas)
-    assert "[PEÇA NÃO CONSULTADA] válvulas: consulta de peças fora da v2" in _pendencias(conversa)
+    assert conversa.responder(texto) == [M10_SENTRA, *APOS_M10_VALVULAS]
+    assert ("/v1/veiculos/pecas", {"codigos_aplicacao": [34568, 34569, 34570]}) in transporte_api.chamadas
+    assert f"[PEÇA NÃO ENCONTRADA] válvulas: {VEICULO_SENTRA}" in _pendencias(conversa)
 
 
 def test_motor_incompativel_um_candidato(nova_conversa):
@@ -117,7 +119,8 @@ def test_p17_livina_2013(nova_conversa, transporte_api):
     conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013", pecas=["bronzina"])])})
     assert conversa.responder(texto) == [
         "Veículo encontrado com sucesso: NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX.",
-        "A consulta da peça bronzina ainda não está disponível nesta versão. Posso ajudar em algo mais?",
+        "Não encontramos bronzina para NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX.",
+        M["M28"],
     ]
     pendencias = _pendencias(conversa)
     for aplicacao in ("15569", "34564"):
@@ -173,7 +176,7 @@ def test_pergunta_e_pedido_juntos(nova_conversa):
     texto = "Vocês atendem Nissan? Preciso de válvulas do Sentra 2016"
     conversa = nova_conversa({texto: interp(perguntas=[perg("fabricante_ou_fornecedor", "Nissan")],
                                             veiculos=[veic("Sentra", "2016", pecas=["válvulas"])])})
-    assert conversa.responder(texto) == ["Sim, atendemos veículos NISSAN.", M10_SENTRA, M11_VALVULAS]
+    assert conversa.responder(texto) == ["Sim, atendemos veículos NISSAN.", M10_SENTRA, *APOS_M10_VALVULAS]
 
 
 def test_mascaramento(nova_conversa):
@@ -202,5 +205,5 @@ def test_confirmador_so_gera_pendencia(nova_conversa):
     texto = "Quero o preço das válvulas do motor do Sentra 2016."
     conversa = nova_conversa({texto: interp(veiculos=[veic("Sentra", "2016", pecas=["válvulas"])])},
                              confirmador=Confirmador())
-    assert conversa.responder(texto) == [M10_SENTRA, M11_VALVULAS]
+    assert conversa.responder(texto) == [M10_SENTRA, *APOS_M10_VALVULAS]
     assert "[FIPE] divergência de teste" in _pendencias(conversa)
