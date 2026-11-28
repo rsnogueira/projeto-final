@@ -38,7 +38,7 @@
 
 ---
 
-### Tarefa 1: catálogo M26 a M39 (skill, `mensagens.py` e testes do catálogo)
+### Task 1: catálogo M26 a M39 (skill, `mensagens.py` e testes do catálogo)
 
 **Arquivos:**
 - Modificar: `.claude/skills/analise-pedido-orcamento/references/fluxo-e-mensagens.md` (via `skill-creator:skill-creator`): linhas M26 a M39 na tabela do catálogo, a M11 marcada como "v2, sem uso a partir da v3", e uma nota em "Como montar os textos" para `{peça escolhida}`, `{quantidade}` e `{itens}`.
@@ -62,7 +62,7 @@
 - [ ] **Passo 4:** a mesma execução do passo 2. Esperado: PASSA.
 - [ ] **Passo 5:** commit "Catálogo: mensagens M26 a M39 da fase realizar_pedido".
 
-### Tarefa 2: cliente da API com POST
+### Task 2: cliente da API com POST
 
 **Arquivos:**
 - Modificar: `chatbot_vendas/api.py` e `tests/chatbot/conftest.py` (`TransporteTestClient`, `transporte_falho`).
@@ -84,7 +84,7 @@
 - [ ] **Passo 4:** `pytest tests/chatbot -q`. Esperado: PASSA.
 - [ ] **Passo 5:** commit "Chatbot: cliente da API com POST de peças".
 
-### Tarefa 3: busca e seleção de peças
+### Task 3: busca e seleção de peças
 
 **Arquivos:**
 - Criar: `chatbot_vendas/realizar_pedido/__init__.py` (docstring com a árvore das fases) e `chatbot_vendas/realizar_pedido/busca_pecas.py`.
@@ -124,7 +124,7 @@
 - [ ] **Passo 4:** a mesma execução do passo 2. Esperado: PASSA.
 - [ ] **Passo 5:** commit "Chatbot: busca e seleção de peças (realizar_pedido)".
 
-### Tarefa 4: carrinho, quantidade, ajustes e JSON
+### Task 4: carrinho, quantidade, ajustes e JSON
 
 **Arquivos:**
 - Criar: `chatbot_vendas/realizar_pedido/carrinho.py`.
@@ -173,7 +173,7 @@
 - [ ] **Passo 4:** a mesma execução do passo 2. Esperado: PASSA.
 - [ ] **Passo 5:** commit "Chatbot: carrinho, quantidades, ajustes e JSON do pedido".
 
-### Tarefa 5: interpretação com quantidade (`PecaPedida`)
+### Task 5: interpretação com quantidade (`PecaPedida`)
 
 **Arquivos:**
 - Modificar: `chatbot_vendas/interpretacao.py` (`PecaPedida`, esquema e `PROMPT_SISTEMA`).
@@ -195,7 +195,7 @@
 - [ ] **Passo 4:** `pytest tests/chatbot -q`. Esperado: PASSA (o comportamento atual, M11 incluída, continua).
 - [ ] **Passo 5:** commit "Chatbot: interpretação com quantidade por peça".
 
-### Tarefa 6: estados do pedido na conversa
+### Task 6: estados do pedido na conversa
 
 **Arquivos:**
 - Criar: `chatbot_vendas/realizar_pedido/etapas.py`, com `class EtapasPedido`, o mixin dos estados `ESCOLHA_PECA`, `QUANTIDADE`, `MAIS_PECAS`, `VALIDACAO` e `AJUSTE`.
@@ -274,7 +274,7 @@
 - [ ] **Passo 4:** `pytest -q` (suíte inteira). Esperado: PASSA, depois de ajustados os testes atuais que esperavam a M11.
 - [ ] **Passo 5:** commit "Chatbot: estados do pedido (escolha, quantidade, validação e ajuste)".
 
-### Tarefa 7: skill, documentação e CLAUDE.md
+### Task 7: skill, documentação e CLAUDE.md
 
 **Arquivos:**
 - Modificar a skill (via skill-creator):
@@ -291,7 +291,7 @@
 - [ ] **Passo 1:** `pytest tests/test_skill_projeto.py -q` depois das edições. Esperado: PASSA.
 - [ ] **Passo 2:** commit "Docs e skill: fase realizar_pedido".
 
-### Tarefa 8: validação e revisão final
+### Task 8: validação e revisão final
 
 - [ ] **Passo 1:** `pytest` completo, com a saída real.
 - [ ] **Passo 2:** API com Uvicorn: `/docs`, `/openapi.json` e um `POST /v1/veiculos/pecas` com os códigos do Sentra.

@@ -18,7 +18,7 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M8 | mais de um motor | `O motor do seu veículo é um destes da lista?` | requisito, ortografia corrigida |
 | M9 | mais de um combustível | `O combustível do seu veículo é um destes da lista?` | proposta, paralela à M8 |
 | M10 | veículo identificado | `Veículo encontrado com sucesso: {dados do veículo}.` | requisito |
-| M11 | logo após M10 (v2) | `A consulta da peça {peça} ainda não está disponível nesta versão. Posso ajudar em algo mais?` | decisão do usuário, texto proposto |
+| M11 | logo após M10 (só v2; sem uso a partir da v3, mantida para não mudar a numeração) | `A consulta da peça {peça} ainda não está disponível nesta versão. Posso ajudar em algo mais?` | decisão do usuário, texto proposto |
 | M12 | "que tipo de pergunta você atende?" | `Atendo exclusivamente consultas sobre peças de motor automotivo.` | proposta |
 | M13 | pergunta sobre fornecedor, depois de `Sim. ` ou `Não. ` | `Hoje trabalhamos somente com peças do fornecedor Riosulense.` | proposta (fato confirmado pelo usuário, não evidência da base) |
 | M14 | fabricante com veículos na base | `Sim, atendemos veículos {FABRICANTE}.` | proposta |
@@ -33,6 +33,20 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M23 | ano com quantidade de algarismos diferente de 4 | `O ano de fabricação deve ter 4 algarismos, por exemplo 2008. Poderia, por favor, me informar o ano de fabricação?` | decisão do usuário, texto proposto |
 | M24 | coleta encerrada sem os dados obrigatórios ("não sei" ou 3 tentativas inválidas) | `Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?` | proposta |
 | M25 | mensagem com mais de 500 caracteres | `Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?` | decisão do usuário, texto proposto |
+| M26 | opções da peça que casam com o pedido (lista numerada abaixo) | `Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?` | fase realizar_pedido, texto proposto |
+| M27 | peça escolhida sem quantidade | `Qual a quantidade de {peça escolhida}?` | fase realizar_pedido, texto proposto |
+| M28 | fim das peças do veículo | `Deseja mais alguma peça para esse veículo?` | decisão do usuário |
+| M29 | nenhuma peça do tipo pedido para o veículo | `Não encontramos {peça} para {dados do veículo}.` | fase realizar_pedido, texto proposto |
+| M30 | validação do pedido: o cabeçalho, uma linha `Item {n}, {veículo}, {peça}, quantidade {quantidade}` por item e a pergunta | `Confira o seu pedido:` · `{itens}` · `Confirma o pedido?` (uma linha cada) | decisão do usuário (sem preço), texto proposto |
+| M31 | pedido confirmado | `Pedido registrado com sucesso. Posso ajudar em algo mais?` | fase realizar_pedido, texto proposto |
+| M32 | o cliente não confirmou o pedido | `Informe o item a remover ou a nova quantidade (ex.: "tirar o 2" ou "item 1: 4").` | decisão do usuário (ajustar), texto proposto |
+| M33 | quantidade inválida | `A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peça escolhida}?` | fase realizar_pedido, texto proposto |
+| M34 | só opções aproximadas (o tipo casa, algum detalhe não; lista numerada abaixo) | `Não encontrei exatamente {peça} para o seu veículo. Estas são as opções mais próximas. Alguma delas serve?` | decisão do usuário (aviso se aproximado), texto proposto |
+| M35 | veículo encerrado sem M10 (M7, M20 ou M24) com itens no pedido | `Deseja mais alguma peça ou outro veículo? Se não, encerramos o pedido.` | fase realizar_pedido, texto proposto |
+| M36 | fechamento com o pedido vazio | `Seu pedido está vazio. Posso ajudar em algo mais?` | fase realizar_pedido, texto proposto |
+| M37 | peça recusada pelo cliente ou não escolhida em 3 tentativas | `A peça {peça} não entrou no pedido.` | fase realizar_pedido, texto proposto |
+| M38 | 3ª tentativa inválida na validação | `O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?` | fase realizar_pedido, texto proposto |
+| M39 | item incluído no pedido | `Incluído no pedido: {peça escolhida}, quantidade {quantidade}.` | fase realizar_pedido, texto proposto |
 
 ## Entrada do usuário (segurança)
 
@@ -68,7 +82,9 @@ A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa d
   - M7: `Não encontramos este veículo na base TROLLER T4, 2010; certifique-se de que os dados estão corretos.`
   - M7 com motorização informada: `Não encontramos este veículo na base MARCH, 2015, motor 2.0; certifique-se de que os dados estão corretos.`
   - M10: em `api-por-etapa.md`.
-- **`{peça}` (M11):** a peça como o usuário escreveu, em minúsculas. Vários itens se juntam com vírgula e "e".
+- **`{peça}` (M11, M26, M29, M34, M37):** a peça como o usuário escreveu, em minúsculas. Na M11, vários itens se juntam com vírgula e "e"; nas mensagens do pedido, é uma peça por vez.
+- **`{peça escolhida}` (M27, M33, M39) e as linhas das listas M26 e M34:** `{descrição} ({número})`, com `descricao.normalizado` e `numero_produto.normalizado` da API. Um par "número" × "`#NAC_`número" com a mesma descrição é uma linha só, com o número sem `#NAC_` (decisão do usuário; P4 continua aberta).
+- **`{itens}` (M30):** uma linha por item do pedido, na ordem de inclusão: `Item {n}, {veículo}, {peça}, quantidade {quantidade}`. `{veículo}` é o `{dados do veículo}` da M10 e `{peça}` é a `{peça escolhida}`. **Sem preço** (decisão do usuário; o preço é da fase `preparar_orcamento`).
 - **Listas (M8, M9, M18):** uma linha por item, numerada a partir de 1, logo abaixo da pergunta:
   ```
   O motor do seu veículo é um destes da lista?

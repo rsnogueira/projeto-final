@@ -1,4 +1,4 @@
-"""Catálogo de mensagens fixas (M1 a M25) e montagem das partes variáveis.
+"""Catálogo de mensagens fixas (M1 a M39) e montagem das partes variáveis.
 
 Os textos são os de .claude/skills/analise-pedido-orcamento/references/fluxo-e-mensagens.md; o teste
 tests/chatbot/test_mensagens.py garante que não divergem. Nenhuma resposta ao usuário sai fora daqui.
@@ -34,7 +34,26 @@ MENSAGENS: dict[str, str] = {
             "Poderia, por favor, me informar o ano de fabricação?"),
     "M24": "Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?",
     "M25": "Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?",
+    # fase realizar_pedido (v3)
+    "M26": "Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?",
+    "M27": "Qual a quantidade de {peça escolhida}?",
+    "M28": "Deseja mais alguma peça para esse veículo?",
+    "M29": "Não encontramos {peça} para {dados do veículo}.",
+    "M30": "Confira o seu pedido:\n{itens}\nConfirma o pedido?",
+    "M31": "Pedido registrado com sucesso. Posso ajudar em algo mais?",
+    "M32": 'Informe o item a remover ou a nova quantidade (ex.: "tirar o 2" ou "item 1: 4").',
+    "M33": "A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peça escolhida}?",
+    "M34": ("Não encontrei exatamente {peça} para o seu veículo. Estas são as opções mais próximas. "
+            "Alguma delas serve?"),
+    "M35": "Deseja mais alguma peça ou outro veículo? Se não, encerramos o pedido.",
+    "M36": "Seu pedido está vazio. Posso ajudar em algo mais?",
+    "M37": "A peça {peça} não entrou no pedido.",
+    "M38": "O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?",
+    "M39": "Incluído no pedido: {peça escolhida}, quantidade {quantidade}.",
 }
+
+# Uma linha de {itens} na M30 (sem preço: o preço é da fase preparar_orcamento)
+ITEM_PEDIDO = "Item {n}, {veiculo}, {peca}, quantidade {quantidade}"
 
 _ROTULOS_FALTANTES = {
     "modelo": "o modelo do veículo",
@@ -46,11 +65,13 @@ _ROTULOS_FALTANTES = {
 
 
 def formatar(codigo: str, *, dados_faltantes: str = "", dados_do_veiculo: str = "", peca: str = "",
-             fabricante: str = "", modelo: str = "") -> str:
+             fabricante: str = "", modelo: str = "", peca_escolhida: str = "", quantidade: str = "",
+             itens: str = "") -> str:
     """Texto da mensagem com os placeholders da skill substituídos."""
     texto = MENSAGENS[codigo]
     for marcador, valor in (("{dados faltantes}", dados_faltantes), ("{dados do veículo}", dados_do_veiculo),
-                            ("{peça}", peca), ("{FABRICANTE}", fabricante), ("{MODELO}", modelo)):
+                            ("{peça escolhida}", peca_escolhida), ("{peça}", peca), ("{FABRICANTE}", fabricante),
+                            ("{MODELO}", modelo), ("{quantidade}", quantidade), ("{itens}", itens)):
         texto = texto.replace(marcador, valor)
     return texto
 
