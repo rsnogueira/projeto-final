@@ -1,5 +1,6 @@
 Temp/*
 .claude/settings.local.json
+chave_gemini.txt
 
 # Python
 __pycache__/
