@@ -41,6 +41,22 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M23": "O ano de fabricação deve ter 4 algarismos, por exemplo 2008. Poderia, por favor, me informar o ano de fabricação?",
     "M24": "Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?",
     "M25": "Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?",
+    # fase realizar_pedido (v3), textos propostos no desenho de 2026-11-28
+    "M26": "Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?",
+    "M27": "Qual a quantidade de {peça escolhida}?",
+    "M28": "Deseja mais alguma peça para esse veículo?",
+    "M29": "Não encontramos {peça} para {dados do veículo}.",
+    "M30": "Confira o seu pedido:\n{itens}\nConfirma o pedido?",
+    "M31": "Pedido registrado com sucesso. Posso ajudar em algo mais?",
+    "M32": 'Informe o item a remover ou a nova quantidade (ex.: "tirar o 2" ou "item 1: 4").',
+    "M33": "A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peça escolhida}?",
+    "M34": ("Não encontrei exatamente {peça} para o seu veículo. Estas são as opções mais próximas. "
+            "Alguma delas serve?"),
+    "M35": "Deseja mais alguma peça ou outro veículo? Se não, encerramos o pedido.",
+    "M36": "Seu pedido está vazio. Posso ajudar em algo mais?",
+    "M37": "A peça {peça} não entrou no pedido.",
+    "M38": "O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?",
+    "M39": "Incluído no pedido: {peça escolhida}, quantidade {quantidade}.",
 }
 
 
@@ -86,7 +102,9 @@ def test_referencias_citadas_existem_e_todas_sao_citadas():
 
 def test_mensagens_fixas_presentes():
     referencia = (RAIZ_SKILL / "references" / "fluxo-e-mensagens.md").read_text(encoding="utf-8")
-    ausentes = {codigo: texto for codigo, texto in MENSAGENS_FIXAS.items() if texto not in referencia}
+    # mensagem de várias linhas (M30): cada linha está na referência (a tabela não comporta quebra de linha)
+    ausentes = {codigo: texto for codigo, texto in MENSAGENS_FIXAS.items()
+                if not all(parte in referencia for parte in texto.split("\n"))}
     assert not ausentes, f"mensagens fixas ausentes de references/fluxo-e-mensagens.md: {ausentes}"
 
 

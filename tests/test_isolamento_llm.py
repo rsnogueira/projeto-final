@@ -22,14 +22,14 @@ def _modulos_importados(pasta: str) -> dict[str, set[str]]:
 def test_api_nao_importa_sdk_de_llm():
     proibidos = {
         arquivo: sorted(m for m in mods if m.split(".")[0] in {"google", "openai", "anthropic"})
-        for arquivo, mods in _modulos_importados("orcamento_pecas").items()
+        for arquivo, mods in _modulos_importados("catalogo_pecas").items()
     }
     assert not {a: m for a, m in proibidos.items() if m}
 
 
 def test_chatbot_nao_importa_a_api_nem_sqlite():
     proibidos = {
-        arquivo: sorted(m for m in mods if m.split(".")[0] in {"orcamento_pecas", "sqlite3"})
-        for arquivo, mods in _modulos_importados("chatbot_pecas").items()
+        arquivo: sorted(m for m in mods if m.split(".")[0] in {"catalogo_pecas", "sqlite3"})
+        for arquivo, mods in _modulos_importados("chatbot_vendas").items()
     }
     assert not {a: m for a, m in proibidos.items() if m}

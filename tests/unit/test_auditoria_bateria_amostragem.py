@@ -1,6 +1,6 @@
-from orcamento_pecas.auditoria.amostragem import ItemPopulacao, sortear_amostra, sql_conferencia
-from orcamento_pecas.auditoria.bateria import Consulta, gerar_bateria
-from orcamento_pecas.dominio.modelos import Evidencia
+from catalogo_pecas.auditoria.amostragem import ItemPopulacao, sortear_amostra, sql_conferencia
+from catalogo_pecas.auditoria.bateria import Consulta, gerar_bateria
+from catalogo_pecas.dominio.modelos import Evidencia
 
 
 def test_bateria_deterministica(repo):

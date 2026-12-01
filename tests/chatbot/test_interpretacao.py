@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from chatbot_pecas.erros import FalhaTecnica
-from chatbot_pecas.interpretacao import PROMPT_SISTEMA, Interpretacao, InterpretadorGemini, VeiculoPedido
+from chatbot_vendas.erros import FalhaTecnica
+from chatbot_vendas.interpretacao import PROMPT_SISTEMA, Interpretacao, InterpretadorGemini, PecaPedida, VeiculoPedido
 
 CHAVE = "segredo-123"
 
@@ -13,7 +13,7 @@ CHAVE = "segredo-123"
 def _interpretacao() -> Interpretacao:
     return Interpretacao(compreensivel=True, intencao="pedido", perguntas=[],
                          veiculos=[VeiculoPedido(modelo="Frontier", ano="2008", motorizacao=None, combustivel=None,
-                                                 pecas=["bronzina"])],
+                                                 pecas=[PecaPedida(nome="bronzina", quantidade=None)])],
                          pecas_gerais=[])
 
 
@@ -113,3 +113,9 @@ def test_falha_traz_codigo_e_status_sem_a_chave():
         _interpretador(_Modelos(erro=erro)).interpretar("x", "estado=LIVRE")
     assert str(falha.value) == "falha na chamada ao Gemini (ServerError 503 UNAVAILABLE)"
     assert CHAVE not in str(falha.value)
+
+
+def test_esquema_e_prompt_pedem_a_quantidade_por_peca():
+    esquema = Interpretacao.model_json_schema()
+    assert set(esquema["$defs"]["PecaPedida"]["properties"]) == {"nome", "quantidade"}
+    assert '"2 bronzinas" → nome "bronzinas", quantidade "2"' in PROMPT_SISTEMA

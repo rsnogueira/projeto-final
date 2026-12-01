@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
-from orcamento_pecas.auditoria.executor import executar_auditoria
-from orcamento_pecas.auditoria.relatorio import ABAS, COLUNAS_AMOSTRA, ler_revisao
-from orcamento_pecas.dados.conexao import sha256_arquivo
+from catalogo_pecas.auditoria.executor import executar_auditoria
+from catalogo_pecas.auditoria.relatorio import ABAS, COLUNAS_AMOSTRA, ler_revisao
+from catalogo_pecas.dados.conexao import sha256_arquivo
 
 AGORA = datetime(2026, 11, 10, 9, 30, 0)
 

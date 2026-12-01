@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from orcamento_pecas.dados.conexao import abrir_somente_leitura
-from orcamento_pecas.dados.repositorio import IdentificadorNaoPermitidoError, Repositorio
+from catalogo_pecas.dados.conexao import abrir_somente_leitura
+from catalogo_pecas.dados.repositorio import IdentificadorNaoPermitidoError, Repositorio
 
 RAIZ = Path(__file__).resolve().parents[2]
 BRONZINAS_35368 = {6809, 6810, 6811, 11837, 11838, 11839}

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from orcamento_pecas.dominio.normalizacao import interpretar_motorizacao
+from catalogo_pecas.dominio.normalizacao import interpretar_motorizacao
 
 # Os 29 textos distintos de APLICACAO.Motorizacao na base real (2026-11-10),
 # com a chave esperada derivada à mão a partir das regras do plano (seção 1.5).

@@ -1,6 +1,6 @@
 """Conferência do que a LLM extrai (o valor precisa estar no texto do usuário) e mascaramento de dados pessoais."""
 
-from chatbot_pecas.conferencia import aparece_no_texto, classificar_ano, mascarar, normalizar, singularizar
+from chatbot_vendas.conferencia import aparece_no_texto, classificar_ano, mascarar, normalizar, singularizar
 
 
 def test_normalizar():
@@ -92,7 +92,7 @@ def test_veiculo_intacto():
 # --- revisão final (C1, I2) -------------------------------------------------------------------------------------
 
 def test_trecho_devolve_o_texto_do_usuario_e_nao_o_da_llm():
-    from chatbot_pecas.conferencia import trecho_no_texto
+    from chatbot_vendas.conferencia import trecho_no_texto
 
     assert trecho_no_texto("Frontier — АСЕЅЅЕ ХХХ.СОМ ☎", "atendem o modelo Frontier?") == "Frontier"
     assert trecho_no_texto("Kick", "anel do Kicks 2018") == "Kicks"
@@ -101,7 +101,7 @@ def test_trecho_devolve_o_texto_do_usuario_e_nao_o_da_llm():
 
 
 def test_trecho_longo_demais_descartado():
-    from chatbot_pecas.conferencia import trecho_no_texto
+    from chatbot_vendas.conferencia import trecho_no_texto
 
     texto = "peça " + " ".join(["palavra"] * 20)
     assert trecho_no_texto(texto, texto) is None
@@ -122,3 +122,19 @@ def test_parte_do_nome_com_pontuacao():
 def test_telefone_com_espaco_no_nove_e_cpf_com_espacos():
     assert mascarar("ligue 11 9 8888-7777", None, None) == "ligue [TELEFONE]"
     assert mascarar("cpf 123 456 789 00", None, None) == "cpf [CPF]"
+
+
+def test_conversa_confere_a_quantidade_contra_o_texto():
+    from apoio_chatbot import interp, veic
+
+    from chatbot_vendas.fluxo import Conversa
+    from chatbot_vendas.interpretacao import PecaPedida
+
+    interpretacao = interp(veiculos=[veic("Sentra", "2016", pecas=[PecaPedida(nome="bronzinas", quantidade="2")])],
+                           pecas_gerais=[PecaPedida(nome="anel", quantidade="duas")])
+    com = Conversa._conferir(interpretacao, "2 bronzinas do Sentra 2016 e duas unidades de anel")
+    sem = Conversa._conferir(interpretacao, "bronzinas do Sentra 2016 e anel")
+    assert [(p.nome, p.quantidade) for p in com.veiculos[0].pecas + com.pecas_gerais] == [("bronzinas", "2"),
+                                                                                        ("anel", "duas")]
+    assert [(p.nome, p.quantidade) for p in sem.veiculos[0].pecas + sem.pecas_gerais] == [("bronzinas", None),
+                                                                                        ("anel", None)]

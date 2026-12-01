@@ -3,7 +3,7 @@
 ## Como rodar
 
 ```powershell
-.venv\Scripts\python.exe -m orcamento_pecas auditoria [--banco <caminho>] [--amostra 30] [--semente 42] [--saida saidas/auditoria]
+.venv\Scripts\python.exe -m catalogo_pecas auditoria [--banco <caminho>] [--amostra 30] [--semente 42] [--saida saidas/auditoria]
 ```
 
 O comando gera `saidas/auditoria/auditoria_<AAAAMMDD-HHMMSS>.json` e `.xlsx`, com o mesmo conteúdo. A pasta `saidas/` não é versionada.
@@ -70,7 +70,7 @@ Depois roda a busca de veículos por modelo, o detalhe e as peças de cada aplic
 4. Salve a planilha e gere o resumo:
 
 ```powershell
-.venv\Scripts\python.exe -m orcamento_pecas revisao saidas/auditoria/auditoria_<...>.xlsx
+.venv\Scripts\python.exe -m catalogo_pecas revisao saidas/auditoria/auditoria_<...>.xlsx
 ```
 
 O resumo traz conferidos, divergências, pendentes e inválidos, em JSON. O comando sai com `1` se houver divergência ou valor inválido. Toda divergência deve virar uma pendência em [pendencias.md](pendencias.md) e ser investigada antes de qualquer correção.

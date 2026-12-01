@@ -9,7 +9,7 @@ O chatbot da v2 grava cada sessão num arquivo TXT. O arquivo é gerado **pelo c
   - A data é a do início da sessão.
   - O `{#}` é sequencial no dia e começa em 1: o próximo número é o maior já existente naquela data mais 1.
   - Exemplos: `20112026_chat_1.txt`, `20112026_chat_2.txt`.
-- **Codificação:** UTF-8, preservando acentos.
+- **Codificação:** UTF-8 com BOM, preservando acentos. Sem o BOM, o PowerShell 5.1 (`Get-Content`), o Excel e outros programas do Windows leem o arquivo como ANSI e trocam "Olá" por "OlÃ¡". Para ler em Python, use `encoding="utf-8-sig"`.
 - **Conteúdo proibido:** a chave da LLM e qualquer outra credencial.
 
 ## Linhas da conversa
@@ -34,8 +34,8 @@ No fim da sessão, inclusive quando ela é interrompida, o código acrescenta a 
 [REVISÃO] <CÓDIGO_DO_ALERTA>: <mensagem> | <tabela> <chave> <coluna> = <valor original>
 [AMBIGUIDADE] <o que era ambíguo>; escolha do usuário: <escolha> (ou: não resolvida)
 [DADO AUSENTE] <dado> | <evidência>
-[PEÇA NÃO CONSULTADA] <peça>: consulta de peças fora da v2
-[INFORMATIVA] <ex.: veículo fora da base, faixas disponíveis>
+[PEÇA NÃO ENCONTRADA] <peça>: <dados do veículo da M10>
+[INFORMATIVA] <ex.: veículo fora da base; opções aproximadas; combustível conflitante; peça que não entrou no pedido; pedido confirmado (o JSON) ou não confirmado ao encerrar, com os itens>
 [FIPE] <divergência entre FIPE e base, se houver>
 [FALHA] <falha técnica: chamada, código HTTP ou erro da LLM>
 ```
@@ -43,6 +43,16 @@ No fim da sessão, inclusive quando ela é interrompida, o código acrescenta a 
 - No `[REVISÃO]` de `CORRESPONDENCIA_PARCIAL_MODELO` com a regra P17, liste as aplicações descartadas.
 
 Sem nenhuma pendência, a seção traz uma única linha: `Nenhuma pendência.`.
+
+## JSON do pedido (fase realizar_pedido)
+
+Na confirmação (M31), o código grava `saidas/chat/{nome do TXT sem .txt}_pedido_{k}.json`, com um `k` por pedido confirmado na sessão. O arquivo é em UTF-8, nunca sobrescreve outro e **não tem nome nem telefone**. Ele contém:
+- `sessao`, `pedido`, `status: "confirmado"` e `confirmado_em`;
+- por item:
+  - `veiculo`: a descrição da M10, `chave_motor`, combustível, `codigos_aplicacao`, `motorizacoes_originais` e `aplicacoes` (as linhas de APLICACAO da API, com evidência), os `alertas` do veículo (ex.: `COMBUSTIVEL_CONFLITANTE`) e a `origem` de cada campo (modelo e ano são os informados pelo usuário, normalizados pela API);
+  - `peca`: o texto pedido, a descrição, o número, os `codigos_produto` do par e os produtos da API inteiros, com cada valor rastreado;
+  - `quantidade` e `origem_quantidade: "usuário"`;
+  - os `alertas` dos produtos do item e `revisao_humana`, que considera também os alertas do veículo.
 
 A seção precisa conter **todo** alerta de severidade `revisao` das respostas da API usadas na sessão. A validação do CLAUDE.md confere essa consistência.
 
@@ -64,10 +74,11 @@ Nome, telefone e horários abaixo são fictícios. Os dados do veículo são os 
   5. HR16 - 1.6L 16V DOHC L4
 [14:03:20] Usuário: 3
 [14:03:20] Chatbot: Veículo encontrado com sucesso: NISSAN MARCH, 2015, motor HR10 1.0 12V L3 DOHC, FLEX.
-[14:03:20] Chatbot: A consulta da peça anel de pistão ainda não está disponível nesta versão. Posso ajudar em algo mais?
+[14:03:20] Chatbot: Não encontramos anel de pistão para NISSAN MARCH, 2015, motor HR10 1.0 12V L3 DOHC, FLEX.
+[14:03:20] Chatbot: Deseja mais alguma peça para esse veículo?
 
 === Pendências da sessão ===
 [REVISÃO] ANO_FIM_AUSENTE: Ano final de fabricação ausente na base; a aplicação foi considerada compatível a partir do ano inicial. | APLICACAO {"CodigoAplicacao": 31483} AnoFimFabricacao = ""
 [AMBIGUIDADE] 5 motores candidatos para MARCH 2015; escolha do usuário: 3 (HR10|1.0|12V|L3|DOHC, aplicações 14616 e 14618)
-[PEÇA NÃO CONSULTADA] anel de pistão: consulta de peças fora da v2
+[PEÇA NÃO ENCONTRADA] anel de pistão: NISSAN MARCH, 2015, motor HR10 1.0 12V L3 DOHC, FLEX
 ```

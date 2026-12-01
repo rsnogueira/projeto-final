@@ -1,13 +1,13 @@
 ---
 name: analise-pedido-orcamento
-description: Procedimento do projeto para analisar pedidos de orçamento de peças de motor automotivo e conduzir a conversa do chatbot da v2 - triagem da mensagem, dados obrigatórios (modelo, ano, peça), identificação do veículo e do motor pela API local, perguntas complementares de motor e combustível, mensagens fixas do requisito, pendências e evidências. Use sempre que a tarefa envolver um pedido de peça para um veículo (por exemplo, bronzina do Frontier 2008), perguntas sobre fornecedor, fabricante ou modelo atendidos, ou a implementação, os testes ou a revisão do chatbot e do seu fluxo de conversa, mesmo que a skill não seja citada.
+description: Procedimento do projeto para analisar pedidos de orçamento de peças de motor automotivo e conduzir a conversa do chatbot de vendas - triagem da mensagem, dados obrigatórios (modelo, ano, peça), identificação do veículo e do motor pela API local, perguntas complementares de motor e combustível, busca das peças do veículo e montagem do pedido (escolha, quantidade, validação sem preço), mensagens fixas, pendências e evidências. Use sempre que a tarefa envolver um pedido de peça para um veículo (por exemplo, bronzina do Frontier 2008), perguntas sobre fornecedor, fabricante ou modelo atendidos, ou a implementação, os testes ou a revisão do chatbot e do seu fluxo de conversa, mesmo que a skill não seja citada.
 ---
 
 # Análise de pedidos de orçamento de peças de motor
 
 Este é o procedimento do projeto para entender um pedido em linguagem natural ("Preciso de uma bronzina do Frontier 2008") e identificar o veículo e o motor com dados da API local. Ele tem dois usos:
 
-1. **Referência do chatbot da v2.** Ao implementar, testar ou revisar o chatbot, o comportamento descrito aqui é o que o código deve produzir, mensagem por mensagem.
+1. **Referência do chatbot** (`chatbot_vendas`: a v2 e a fase `realizar_pedido` da v3). Ao implementar, testar ou revisar o chatbot, o comportamento descrito aqui é o que o código deve produzir, mensagem por mensagem.
 2. **Uso direto no Claude Code.** Quando alguém fizer um pedido nesta sessão, siga o mesmo fluxo (ver "Uso direto").
 
 O `CLAUDE.md` do repositório prevalece sobre esta skill em caso de conflito.
@@ -21,13 +21,16 @@ O `CLAUDE.md` do repositório prevalece sobre esta skill em caso de conflito.
 - **Dados pessoais ficam fora da LLM e da FIPE.** Nome e telefone são tratados pelo código e só aparecem no TXT da sessão, que não é versionado.
 - **As mensagens do catálogo são usadas literalmente.** O requisito fixa os textos. Improvisar outra frase quebra os testes do chatbot e a comparação com o requisito. Os textos estão em `references/fluxo-e-mensagens.md`.
 
-## Alcance da v2
+## Alcance (v3, fase `realizar_pedido`)
 
-A v2 vai até **identificar o veículo**. A API é usada só para veículos: motorizações, combustíveis, fabricantes e modelos. Mesmo que o usuário peça preço, **não consulte peças nem preços** (`/v1/pecas` e afins ficam para a v3). Depois de "veículo encontrado", avise que a consulta da peça ainda não está disponível (M11) e registre a peça nas pendências.
+O chatbot identifica o veículo e **realiza o pedido**: busca as peças do veículo na API (`POST /v1/veiculos/pecas`), o cliente escolhe cada peça e a quantidade, valida o pedido e o confirma. Por quê: o pedido confirmado é a entrada da fase seguinte, `preparar_orcamento`.
+- **Sem preço** em nenhuma mensagem. O preço e o total são da fase `preparar_orcamento` (decisão do usuário).
+- **Sem sinônimos.** Peça não encontrada é informada (M29) e registrada para revisão humana.
+- **Sem estoque.** A base não tem esse dado (pendência P21): não diga que há ou que não há estoque.
 
 ## Fluxo
 
-Os códigos M1 a M13 são as mensagens fixas de `references/fluxo-e-mensagens.md`, e cada etapa tem os detalhes lá. As chamadas à API, os campos lidos e o que fazer com cada alerta estão em `references/api-por-etapa.md`.
+Os códigos M1 a M39 são as mensagens fixas de `references/fluxo-e-mensagens.md`, e cada etapa tem os detalhes lá. As chamadas à API, os campos lidos e o que fazer com cada alerta estão em `references/api-por-etapa.md`.
 
 1. **Abertura e identificação** (só no chatbot): M1 e M2. Peça nome e telefone e valide pelas regras da referência. Faltando algum, peça de novo só o que faltou. Depois, M3.
 2. **Triagem.** Mensagem incompreensível: M4. Mensagem compreensível que não trata de peça de motor nem de uma pergunta aceitável: M5. Saudação ou agradecimento: responda com M3.
@@ -43,10 +46,13 @@ Os códigos M1 a M13 são as mensagens fixas de `references/fluxo-e-mensagens.md
    - "Não sei", "nenhum": M20.
    - Qualquer outra mensagem, inclusive pergunta aceitável, saudação ou pedido novo, conta como tentativa inválida: repita a M8. Na terceira seguida, M20.
 7. **Ambiguidade de combustível.** Com o motor definido e mais de um combustível nesse candidato: M9 e a lista numerada, com as mesmas saídas da etapa 6. O motor vem antes do combustível, na ordem do requisito.
-8. **Veículo encontrado.** M10 com os dados do veículo e, em seguida, M11 com a peça pedida. Se houver outro veículo pendente na conversa, siga com ele (M19). Depois disso:
-   - uma mensagem só com peça nova reaproveita o veículo (só a M11);
-   - um modelo novo começa outro veículo e pede o ano;
-   - motor e combustível não passam de um veículo para outro.
+8. **Veículo encontrado.** M10 com os dados do veículo e, na mesma resposta, a etapa 9 para as peças pedidas.
+9. **Pedido** (fase `realizar_pedido`; regras completas em "Fase realizar_pedido" de `references/fluxo-e-mensagens.md`).
+   - Busque as peças das aplicações do candidato escolhido. Com combustível conflitante na base, use todas as aplicações do motor (decisão do usuário).
+   - Para cada peça pedida, aplique a regra de seleção: nenhuma do tipo pedido, M29; correspondência exata com uma linha, escolha direta; exata com várias, M26; só aproximadas, M34. A quantidade vem do pedido ou da M27.
+   - Cada item incluído recebe a M39. Sem mais peças na fila, M28. Uma peça nova reaproveita o veículo; outro veículo volta à etapa 5 e **mantém o pedido**.
+   - Ao fechar: o próximo veículo pendente (M19), ou a M30 com os itens, **sem preço**. "Não" leva à M32 (ajuste); "sim" confirma (M31) e grava o JSON do pedido.
+   - Motor e combustível não passam de um veículo para outro.
 
 Falha técnica (API fora do ar, erro HTTP, falha da LLM): M22, com registro nas pendências. Nunca responda de memória.
 
@@ -60,7 +66,8 @@ Antes de enviar a resposta, confira:
 - nenhum motor ou combustível foi escolhido por suposição;
 - todo alerta de severidade `revisao` das respostas usadas está nas pendências, com a evidência;
 - dados ausentes estão como ausentes (`null`), não completados;
-- nenhuma peça, preço ou informação da FIPE foi apresentada como dado da base.
+- toda peça apresentada (descrição e número) veio da resposta de peças da API para as aplicações do veículo, e nenhuma foi escolhida por suposição;
+- nenhum preço foi apresentado, e nenhuma informação da FIPE foi apresentada como dado da base.
 
 ## Pendências
 
@@ -68,7 +75,7 @@ Registre:
 - os alertas de severidade `revisao`, com código, mensagem e evidência (tabela, chave e coluna);
 - as ambiguidades e como foram resolvidas (ex.: "5 motores candidatos; o usuário escolheu o 3");
 - os dados ausentes que afetam a identificação;
-- a peça pedida e não consultada (v2);
+- a peça não encontrada para o veículo, a escolha de cada opção de peça e o pedido confirmado (ou não confirmado ao encerrar);
 - qualquer divergência entre a FIPE e a base.
 
 No chatbot, as pendências vão para a seção final do TXT da sessão (`references/registro-sessao.md`). No uso direto, vão para o fim da resposta.
@@ -79,7 +86,7 @@ Quando o pedido chega nesta sessão, e não pelo chatbot:
 
 - Pule a abertura e a identificação (etapa 1) e não gere TXT. Arquivos de saída são sempre gerados por código.
 - Siga as etapas 2 a 8 com as mesmas mensagens fixas. Se precisar de uma resposta do usuário (M6, M8, M9), pare na pergunta e espere.
-- A API precisa estar no ar: `.venv\Scripts\python.exe -m orcamento_pecas servidor`, em `http://127.0.0.1:8000`. Confira com `GET /v1/saude`. Se não estiver no ar e você não puder subi-la, diga que não é possível consultar a base. Não responda de memória.
+- A API precisa estar no ar: `.venv\Scripts\python.exe -m catalogo_pecas servidor`, em `http://127.0.0.1:8000`. Confira com `GET /v1/saude`. Se não estiver no ar e você não puder subi-la, diga que não é possível consultar a base. Não responda de memória.
 - Termine a resposta com duas seções curtas:
   - **Evidências:** as chamadas feitas e os códigos de aplicação de cada valor apresentado;
   - **Pendências:** a lista acima, ou "nenhuma".
