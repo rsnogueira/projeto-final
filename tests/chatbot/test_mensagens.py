@@ -2,18 +2,31 @@
 
 from pathlib import Path
 
-from chatbot_pecas import mensagens
-from chatbot_pecas.mensagens import MENSAGENS, dados_do_veiculo, descrever_faltantes, formatar, juntar, lista_numerada
+from chatbot_vendas import mensagens
+from chatbot_vendas.mensagens import MENSAGENS, dados_do_veiculo, descrever_faltantes, formatar, juntar, lista_numerada
 
 REFERENCIA = (Path(__file__).resolve().parents[2] / ".claude" / "skills" / "analise-pedido-orcamento"
               / "references" / "fluxo-e-mensagens.md")
 
 
 def test_catalogo_igual_ao_da_skill():
-    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 26)]
+    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 40)]
     texto = REFERENCIA.read_text(encoding="utf-8")
-    ausentes = {codigo: msg for codigo, msg in MENSAGENS.items() if msg not in texto}
+    # mensagem de várias linhas (M30): cada linha está na skill (a tabela não comporta quebra de linha)
+    ausentes = {codigo: msg for codigo, msg in MENSAGENS.items()
+                if not all(parte in texto for parte in msg.split("\n"))}
     assert not ausentes, f"mensagens do chatbot que não estão na skill: {ausentes}"
+
+
+def test_formatar_mensagens_do_pedido():
+    assert formatar("M27", peca_escolhida="BRONZINA X (55.1)") == "Qual a quantidade de BRONZINA X (55.1)?"
+    assert formatar("M29", peca="bronzina", dados_do_veiculo="NISSAN LIVINA, 2013") == (
+        "Não encontramos bronzina para NISSAN LIVINA, 2013.")
+    assert formatar("M39", peca_escolhida="ANEL Y (58.2)", quantidade="4") == (
+        "Incluído no pedido: ANEL Y (58.2), quantidade 4.")
+    assert formatar("M30", itens="Item 1, V, P, quantidade 2") == (
+        "Confira o seu pedido:\nItem 1, V, P, quantidade 2\nConfirma o pedido?")
+    assert mensagens.ITEM_PEDIDO.format(n=1, veiculo="V", peca="P", quantidade=2) == "Item 1, V, P, quantidade 2"
 
 
 def test_formatar_m7():

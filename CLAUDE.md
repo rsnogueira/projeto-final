@@ -1,19 +1,30 @@
-# CLAUDE.md — Orçamento automatizado de peças de motor
+# CLAUDE.md — Vendas de peças de motor: catálogo e chatbot
 
-Regras permanentes deste repositório. O procedimento completo de análise dos pedidos de orçamento **não** fica aqui: ele fica na skill do projeto (ver "Uso das skills").
+Regras permanentes deste repositório. O procedimento completo de análise dos pedidos **não** fica aqui: ele fica na skill do projeto (ver "Uso das skills").
 
 ## Objetivo do projeto
 
-Chatbot que fornece orçamentos de peças de motores automotivos a partir de um pedido em linguagem natural, por exemplo: "Preciso de uma bronzina do Frontier 2008."
+Chatbot de vendas de peças de motores automotivos, que atende um pedido em linguagem natural, por exemplo: "Preciso de uma bronzina do Frontier 2008."
+
+- Duas partes:
+  - **`catalogo_pecas`**: a API de consulta ao catálogo (a base SQLite);
+  - **`chatbot_vendas`**: o chatbot, que consulta o catálogo só pela API.
+- O chatbot trabalha em fases. Primeiro realiza o pedido (**`realizar_pedido`**); depois, a partir do pedido, prepara o orçamento (**`preparar_orcamento`**):
+
+  ```
+  chatbot_vendas
+  |_______ realizar_pedido
+                |______ preparar_orcamento
+  ```
 
 - Atributos principais do veículo: **fabricante, modelo, ano de fabricação e combustível**. Para buscar peças, modelo, ano e peça são obrigatórios; motorização e combustível são opcionais.
 - Terminologia: **fabricante** é sempre o do veículo (`FABRICANTE`, via `APLICACAO.CodigoFabricante`); **fornecedor** é sempre o das peças. Hoje todas as peças da base vêm de um único fornecedor, a **Riosulense**. Essa informação foi confirmada pelo usuário: a base não tem coluna de fornecedor.
-- Fluxo esperado: dar boas-vindas e identificar o usuário (nome e telefone) → triar a mensagem (é compreensível? trata de peças de motor?) → interpretar o pedido → identificar o motor com precisão, pedindo informações complementares enquanto houver ambiguidade → buscar as peças na base → gerar JSON com evidências → registrar em TXT dados ausentes, ambiguidades e itens para revisão humana → auditar antes de concluir. A v2 cobre esse fluxo até a identificação do veículo. A busca de peças e o orçamento ficam para a v3.
-- Além do orçamento, o chatbot responde se a empresa trabalha com peças de um fornecedor, com veículos de um fabricante ou com um modelo de veículo, e que tipo de pergunta atende. Mensagem sobre outro assunto recebe a resposta padrão: o chatbot atende somente consultas de peças de motor.
+- Fluxo esperado: dar boas-vindas e identificar o usuário (nome e telefone) → triar a mensagem (é compreensível? trata de peças de motor?) → interpretar o pedido → identificar o motor com precisão, pedindo informações complementares enquanto houver ambiguidade → buscar as peças na base → montar o pedido (peça, quantidade, validação pelo cliente) → gerar JSON com evidências → registrar em TXT dados ausentes, ambiguidades e itens para revisão humana → auditar antes de concluir. A v2 cobre esse fluxo até a identificação do veículo. A v3 (fase `realizar_pedido`) acrescenta a busca de peças e o pedido. O orçamento fica para a fase `preparar_orcamento`.
+- Além do pedido, o chatbot responde se a empresa trabalha com peças de um fornecedor, com veículos de um fabricante ou com um modelo de veículo, e que tipo de pergunta atende. Mensagem sobre outro assunto recebe a resposta padrão: o chatbot atende somente consultas de peças de motor.
 
 ## Escopo
 
-### v1 — API de consulta (concluído)
+### v1 — API de consulta `catalogo_pecas` (concluído)
 - Microserviço de API em **FastAPI**, servido por **Uvicorn** e documentado via **Swagger** (`/docs`), que expõe as informações do banco.
 - Fonte única e fixa: SQLite em `Database/SQLite/db_proj_final.db`.
 - Código Python para todas as etapas determinísticas: consulta, normalização, filtragem de motores candidatos, montagem do JSON, verificações de auditoria.
@@ -25,7 +36,7 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
 - Prova de conceito cuja interface é o terminal, executada localmente pelo `.venv` (ver "Ambiente do projeto"). O chatbot consome a API da v1 por HTTP, com a API no ar.
 - Requisito obrigatório: o fluxo de conversa de `Documentacao/requisito/requisito_preliminar_chatbot.txt`, das boas-vindas e da identificação do usuário (nome e telefone) até "veículo encontrado com sucesso". As mensagens do requisito são usadas com a ortografia corrigida.
 - A skill do projeto (`.claude/skills/analise-pedido-orcamento/`) é a referência do comportamento: fluxo, mensagens fixas e pendências (ver "Uso das skills").
-- Alcance: a v2 usa a API só para identificar o veículo (motorizações e combustíveis). A peça desejada é coletada, por ser dado obrigatório, mas a busca de peças e o orçamento ficam para a v3.
+- Alcance: a v2 usa a API só para identificar o veículo (motorizações e combustíveis). A peça desejada é coletada, por ser dado obrigatório, mas a busca de peças fica para a v3 e o orçamento para a fase `preparar_orcamento`.
 - Perguntas aceitáveis:
   - fabricante e modelo: respondidas com os dados da API;
   - tipo de pergunta atendida: texto fixo;
@@ -36,14 +47,19 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
   - O fim do arquivo traz a seção de pendências da sessão (dados ausentes, ambiguidades e itens para revisão humana), com o código do alerta e a evidência.
 - FIPE: a consulta pelo servidor MCP `fipex` (`.mcp.json`) pode ser usada para dar precisão à identificação e à confirmação do veículo, nos limites de "Confiabilidade dos dados".
 
-### v3
-- Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada. Onde guardar o cadastro se decide no plano da v3: o banco é somente leitura e alterá-lo exige autorização explícita.
-- Integração com a API para consulta de peças e montagem do orçamento.
+### v3 — fase `realizar_pedido`
+- Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido sem preço e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências. Desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
+- Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada, em plano próprio. Onde guardar o cadastro se decide nesse plano: o banco é somente leitura e alterá-lo exige autorização explícita.
+- Estoque: peça sem estoque é informada ao cliente e não entra no pedido. A base não tem dado de estoque, então a regra fica pendente até existir uma fonte autorizada (P21 em `docs/pendencias.md`).
+
+### v4 — fase `preparar_orcamento`
+- Preços e montagem do orçamento a partir do pedido confirmado.
 
 ### Fora do escopo até nova decisão
 - Servidores MCP, exceto o `fipex` a partir da v2, e só para identificar e confirmar o veículo.
 - Busca por sinônimos antes da v3.
-- Busca de peças e orçamento no chatbot antes da v3.
+- Busca de peças no chatbot antes da v3.
+- Orçamento (preços e totais) no chatbot antes da v4.
 - Interface web do chatbot (sugestão anterior: Gradio).
 - Qualquer fonte de dados além do SQLite. A FIPE, na v2, só apoia a identificação do veículo. Ela não é fonte de dados de peças, motores nem compatibilidade.
 
@@ -67,14 +83,14 @@ Chatbot que fornece orçamentos de peças de motores automotivos a partir de um 
 ```powershell
 .venv\Scripts\python.exe -m pytest                        # todos os testes
 .venv\Scripts\python.exe -m pytest -m "not base_real"     # sem a base real
-.venv\Scripts\python.exe -m orcamento_pecas servidor      # API em http://127.0.0.1:8000/docs
-.venv\Scripts\python.exe -m orcamento_pecas auditoria     # relatório JSON e Excel em saidas/auditoria/
-.venv\Scripts\python.exe -m orcamento_pecas revisao <arquivo.xlsx>   # resumo da revisão manual
-.venv\Scripts\python.exe -m chatbot_pecas                 # chatbot v2 (API no ar e $env:GEMINI_API_KEY definida)
+.venv\Scripts\python.exe -m catalogo_pecas servidor       # API em http://127.0.0.1:8000/docs
+.venv\Scripts\python.exe -m catalogo_pecas auditoria      # relatório JSON e Excel em saidas/auditoria/
+.venv\Scripts\python.exe -m catalogo_pecas revisao <arquivo.xlsx>   # resumo da revisão manual
+.venv\Scripts\python.exe -m chatbot_vendas                # chatbot (API no ar e $env:GEMINI_API_KEY definida)
 .venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também CHATBOT_TESTE_LLM_REAL=1)
 ```
 
-Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot v2 em `chatbot_pecas/`: `fluxo` (máquina de estados), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `__main__` (terminal); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
+Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `__main__` (terminal); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
 
 ## Processo de trabalho do agente
 
@@ -120,8 +136,8 @@ Mapa do código: `orcamento_pecas/dados` (conexão e SQL), `dominio` (normaliza�
 ## Regras de engenharia
 
 - Python para tudo que é determinístico: a mesma entrada deve produzir a mesma saída.
-- Proibido chamar APIs de LLM no pacote da API (`orcamento_pecas`) ou importar nele um SDK de LLM.
-- A partir da v2, o chatbot fica num pacote próprio, fora de `orcamento_pecas`. Ele pode chamar a LLM, mas acessa a base somente pela API, nunca o SQLite direto. As dependências do chatbot ficam numa seção própria do `requirements.txt`.
+- Proibido chamar APIs de LLM no pacote da API (`catalogo_pecas`) ou importar nele um SDK de LLM.
+- A partir da v2, o chatbot fica num pacote próprio, fora de `catalogo_pecas`. Ele pode chamar a LLM, mas acessa a base somente pela API, nunca o SQLite direto. As dependências do chatbot ficam numa seção própria do `requirements.txt`.
 - Na v2, a LLM só interpreta. Ela faz a triagem da mensagem e extrai os dados do pedido (modelo, ano, peça, fabricante, motorização, combustível) em saída estruturada, validada por modelos Pydantic antes do uso. O código conduz o fluxo, faz as perguntas, chama a API e monta as respostas com as mensagens do requisito preliminar.
 - Dados pessoais (nome e telefone) são tratados pelo código, sem LLM e sem FIPE, e ficam registrados apenas no TXT da sessão, que não é versionado.
 - **Banco somente leitura**: abrir o SQLite em modo read-only (`mode=ro`). Nunca alterar `db_proj_final.db`, nem para corrigir dados. Correções viram itens para revisão humana.
@@ -167,13 +183,13 @@ Antes de declarar qualquer tarefa concluída:
 
 1. **Testes**: `.venv\Scripts\python.exe -m pytest`, todos passando, com a saída real mostrada.
 2. **API**: subir com Uvicorn, confirmar que `/docs` e `/openapi.json` respondem e exercitar os endpoints alterados.
-3. **Auditoria**: `.venv\Scripts\python.exe -m orcamento_pecas auditoria` sem falhas de invariante e com o SHA-256 da base inalterado.
+3. **Auditoria**: `.venv\Scripts\python.exe -m catalogo_pecas auditoria` sem falhas de invariante e com o SHA-256 da base inalterado.
 4. **Auditoria dos resultados**:
    - todo valor no JSON tem evidência;
    - dados ausentes estão como `null` e registrados;
    - conflitos e ambiguidades estão listados;
    - os itens para revisão humana estão presentes quando exigidos;
-   - os totais recalculados batem com os itens, quando houver orçamento (a partir da v3);
+   - os totais recalculados batem com os itens, quando houver orçamento (a partir da v4);
    - a partir da v2, a seção de pendências do TXT da sessão contém todo item para revisão humana das respostas da API usadas na sessão.
 5. **Conversa (a partir da v2)**:
    - Validar os cenários do requisito preliminar:

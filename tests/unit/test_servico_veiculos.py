@@ -1,8 +1,8 @@
 import pytest
 
-from orcamento_pecas.dominio.alertas import CodigoAlerta
-from orcamento_pecas.dominio.modelos import Fonte, ParametroEcoado
-from orcamento_pecas.servicos.veiculos import ServicoVeiculos
+from catalogo_pecas.dominio.alertas import CodigoAlerta
+from catalogo_pecas.dominio.modelos import Fonte, ParametroEcoado
+from catalogo_pecas.servicos.veiculos import ServicoVeiculos
 
 FONTE = Fonte(banco="base_teste.db", sha256="0" * 64)
 CHAVES_FRONTIER_2008 = {

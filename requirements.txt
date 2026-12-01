@@ -8,7 +8,7 @@ pydantic==2.14.3
 uvicorn==0.54.0
 openpyxl==3.1.5
 
-# chatbot (v2; nunca importado por orcamento_pecas)
+# chatbot (v2; nunca importado por catalogo_pecas)
 google-genai==3.6.1
 
 # testes

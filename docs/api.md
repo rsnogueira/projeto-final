@@ -6,13 +6,13 @@ Microserviço FastAPI, **somente leitura**, sobre `Database/SQLite/db_proj_final
 
 ```powershell
 # servidor (só em 127.0.0.1 por padrão)
-.venv\Scripts\python.exe -m orcamento_pecas servidor [--port 8000] [--banco <caminho>] [--reload]
+.venv\Scripts\python.exe -m catalogo_pecas servidor [--port 8000] [--banco <caminho>] [--reload]
 
 # equivalente direto com o Uvicorn
-.venv\Scripts\python.exe -m uvicorn --factory orcamento_pecas.api.app:criar_app
+.venv\Scripts\python.exe -m uvicorn --factory catalogo_pecas.api.app:criar_app
 ```
 
-O caminho do banco tem esta prioridade: `--banco`, depois a variável `ORCAMENTO_PECAS_DB`, depois `Database/SQLite/db_proj_final.db`. Se o arquivo não existir, o serviço não sobe.
+O caminho do banco tem esta prioridade: `--banco`, depois a variável `CATALOGO_PECAS_DB`, depois `Database/SQLite/db_proj_final.db`. Se o arquivo não existir, o serviço não sobe.
 
 ## Endpoints (prefixo `/v1`)
 

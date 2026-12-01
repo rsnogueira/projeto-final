@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from orcamento_pecas.api.app import criar_app
-from orcamento_pecas.dados.conexao import BancoIndisponivelError, sha256_arquivo
+from catalogo_pecas.api.app import criar_app
+from catalogo_pecas.dados.conexao import BancoIndisponivelError, sha256_arquivo
 
 
 def test_saude(cliente, banco_teste: Path):

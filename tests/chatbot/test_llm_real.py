@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from chatbot_pecas.interpretacao import InterpretadorGemini
+from chatbot_vendas.interpretacao import InterpretadorGemini
 
 pytestmark = [
     pytest.mark.llm_real,
@@ -23,4 +23,4 @@ def test_pedido_frontier_2008():
     veiculo = resultado.veiculos[0]
     assert "frontier" in (veiculo.modelo or "").lower()
     assert veiculo.ano == "2008"
-    assert any("bronzina" in p.lower() for p in veiculo.pecas + resultado.pecas_gerais)
+    assert any("bronzina" in p.nome.lower() for p in veiculo.pecas + resultado.pecas_gerais)

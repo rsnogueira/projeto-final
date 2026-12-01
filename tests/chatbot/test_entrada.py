@@ -3,8 +3,8 @@
 import pytest
 from apoio_chatbot import interp
 
-from chatbot_pecas.entrada import limpar_entrada
-from chatbot_pecas.mensagens import MENSAGENS as M
+from chatbot_vendas.entrada import limpar_entrada
+from chatbot_vendas.mensagens import MENSAGENS as M
 
 
 def test_remove_escape():
@@ -39,12 +39,12 @@ def test_so_controle_na_conversa_m4_sem_llm(nova_conversa):
 def test_txt_sem_controle(nova_conversa):
     conversa = nova_conversa({"oi[2J": interp("saudacao")})
     assert conversa.responder("oi\x1b[2J") == [M["M3"]]
-    texto = conversa.encerrar().read_text(encoding="utf-8")
+    texto = conversa.encerrar().read_text(encoding="utf-8-sig")
     assert "\x1b" not in texto
     assert "Usuário: oi[2J" in texto
 
 
 def test_limpar_saida_mantem_quebra_de_linha():
-    from chatbot_pecas.entrada import limpar_saida
+    from chatbot_vendas.entrada import limpar_saida
 
     assert limpar_saida("lista?\n1. A\r\x1b[2J\u2028\u202e") == "lista?\n1. A[2J"

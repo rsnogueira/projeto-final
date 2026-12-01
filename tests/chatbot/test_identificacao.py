@@ -1,6 +1,6 @@
 """Identificação do usuário pelo código, sem LLM: nome não vazio e telefone com 10 ou 11 dígitos."""
 
-from chatbot_pecas.identificacao import Identificacao, extrair_identificacao
+from chatbot_vendas.identificacao import Identificacao, extrair_identificacao
 
 
 def test_nome_e_telefone_com_mascara():

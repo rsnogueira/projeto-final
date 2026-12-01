@@ -9,8 +9,8 @@ import pytest
 from apoio_chatbot import IDENTIFICACAO, InterpretadorFalso
 from fastapi.testclient import TestClient
 
-from chatbot_pecas.erros import FalhaTecnica
-from orcamento_pecas.api.app import criar_app
+from chatbot_vendas.erros import FalhaTecnica
+from catalogo_pecas.api.app import criar_app
 
 
 class TransporteTestClient:
@@ -21,9 +21,13 @@ class TransporteTestClient:
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
         self.respostas: list[dict[str, Any]] = []
 
-    def __call__(self, caminho: str, parametros: Mapping[str, str | int]) -> tuple[int, Any]:
-        self.chamadas.append((caminho, dict(parametros)))
-        resposta = self._cliente.get(caminho, params=dict(parametros))
+    def __call__(self, caminho: str, parametros: Mapping[str, str | int], corpo: Any | None = None) -> tuple[int, Any]:
+        if corpo is None:
+            self.chamadas.append((caminho, dict(parametros)))
+            resposta = self._cliente.get(caminho, params=dict(parametros))
+        else:  # POST: a chamada guarda o corpo
+            self.chamadas.append((caminho, dict(corpo)))
+            resposta = self._cliente.post(caminho, json=corpo)
         corpo = resposta.json()
         if resposta.status_code == 200 and isinstance(corpo, dict):
             self.respostas.append(corpo)
@@ -38,7 +42,7 @@ def transporte_api(banco_real: Path):
 
 @pytest.fixture
 def transporte_falho():
-    def transporte(caminho: str, parametros: Mapping[str, str | int]) -> tuple[int, Any]:
+    def transporte(caminho: str, parametros: Mapping[str, str | int], corpo: Any | None = None) -> tuple[int, Any]:
         raise FalhaTecnica(f"falha simulada em {caminho}")
 
     return transporte
@@ -47,9 +51,9 @@ def transporte_falho():
 @pytest.fixture
 def nova_conversa(tmp_path: Path, transporte_api):
     """Fábrica de conversas; por padrão já identificadas (M1, M2, identificação e M3 consumidos)."""
-    from chatbot_pecas.api import ClienteApi
-    from chatbot_pecas.fluxo import Conversa
-    from chatbot_pecas.registro import Registro
+    from chatbot_vendas.api import ClienteApi
+    from chatbot_vendas.fluxo import Conversa
+    from chatbot_vendas.registro import Registro
 
     def fabrica(roteiro: dict, transporte=None, confirmador=None, identificar: bool = True):
         interpretador = InterpretadorFalso(roteiro)

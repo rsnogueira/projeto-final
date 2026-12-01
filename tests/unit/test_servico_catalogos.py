@@ -1,6 +1,6 @@
-from orcamento_pecas.dominio.alertas import CodigoAlerta
-from orcamento_pecas.dominio.modelos import Fonte
-from orcamento_pecas.servicos.catalogos import ServicoCatalogos
+from catalogo_pecas.dominio.alertas import CodigoAlerta
+from catalogo_pecas.dominio.modelos import Fonte
+from catalogo_pecas.servicos.catalogos import ServicoCatalogos
 
 FONTE = Fonte(banco="base_teste.db", sha256="0" * 64)
 

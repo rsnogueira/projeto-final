@@ -1,7 +1,7 @@
 import pytest
 
-from orcamento_pecas.dominio.alertas import CodigoAlerta, criar_alerta, revisao_humana
-from orcamento_pecas.dominio.modelos import Evidencia
+from catalogo_pecas.dominio.alertas import CodigoAlerta, criar_alerta, revisao_humana
+from catalogo_pecas.dominio.modelos import Evidencia
 
 
 @pytest.mark.parametrize("codigo", list(CodigoAlerta))

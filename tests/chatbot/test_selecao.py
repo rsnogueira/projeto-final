@@ -2,8 +2,8 @@
 
 import pytest
 
-from chatbot_pecas.api import ClienteApi
-from chatbot_pecas.selecao import aplicar_p17, descricao_aplicacao
+from chatbot_vendas.api import ClienteApi
+from chatbot_vendas.selecao import aplicar_p17, descricao_aplicacao
 
 
 def _dados(transporte, modelo: str, ano: int) -> dict:

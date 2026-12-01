@@ -1,8 +1,8 @@
 import pytest
 
-from orcamento_pecas.dados.conexao import abrir_somente_leitura
-from orcamento_pecas.dados.repositorio import Repositorio
-from orcamento_pecas.servicos.veiculos import ServicoVeiculos
+from catalogo_pecas.dados.conexao import abrir_somente_leitura
+from catalogo_pecas.dados.repositorio import Repositorio
+from catalogo_pecas.servicos.veiculos import ServicoVeiculos
 
 
 def test_motorizacoes(cliente):
