@@ -57,6 +57,10 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M37": "A peça {peça} não entrou no pedido.",
     "M38": "O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?",
     "M39": "Incluído no pedido: {peça escolhida}, quantidade {quantidade}.",
+    # estoque pela QtdProduto (desenho de 2026-12-01)
+    "M40": "Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?",
+    "M41": "Não temos {peça escolhida} em estoque. A peça não entrou no pedido.",
+    "M42": "Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.",
 }
 
 

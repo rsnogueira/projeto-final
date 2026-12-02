@@ -1,4 +1,4 @@
-"""Catálogo de mensagens fixas (M1 a M39) e montagem das partes variáveis.
+"""Catálogo de mensagens fixas (M1 a M42) e montagem das partes variáveis.
 
 Os textos são os de .claude/skills/analise-pedido-orcamento/references/fluxo-e-mensagens.md; o teste
 tests/chatbot/test_mensagens.py garante que não divergem. Nenhuma resposta ao usuário sai fora daqui.
@@ -50,7 +50,14 @@ MENSAGENS: dict[str, str] = {
     "M37": "A peça {peça} não entrou no pedido.",
     "M38": "O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?",
     "M39": "Incluído no pedido: {peça escolhida}, quantidade {quantidade}.",
+    # estoque pela QtdProduto (quantidade disponível)
+    "M40": "Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?",
+    "M41": "Não temos {peça escolhida} em estoque. A peça não entrou no pedido.",
+    "M42": "Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.",
 }
+
+# Sufixo da linha de uma opção sem estoque nas listas M26 e M34 (a quantidade exata não é mostrada na lista)
+SEM_ESTOQUE = " — sem estoque"
 
 # Uma linha de {itens} na M30 (sem preço: o preço é da fase preparar_orcamento)
 ITEM_PEDIDO = "Item {n}, {veiculo}, {peca}, quantidade {quantidade}"
@@ -66,12 +73,13 @@ _ROTULOS_FALTANTES = {
 
 def formatar(codigo: str, *, dados_faltantes: str = "", dados_do_veiculo: str = "", peca: str = "",
              fabricante: str = "", modelo: str = "", peca_escolhida: str = "", quantidade: str = "",
-             itens: str = "") -> str:
+             itens: str = "", disponivel: str = "", n: str = "", quantidade_anterior: str = "") -> str:
     """Texto da mensagem com os placeholders da skill substituídos."""
     texto = MENSAGENS[codigo]
     for marcador, valor in (("{dados faltantes}", dados_faltantes), ("{dados do veículo}", dados_do_veiculo),
                             ("{peça escolhida}", peca_escolhida), ("{peça}", peca), ("{FABRICANTE}", fabricante),
-                            ("{MODELO}", modelo), ("{quantidade}", quantidade), ("{itens}", itens)):
+                            ("{MODELO}", modelo), ("{quantidade anterior}", quantidade_anterior),
+                            ("{quantidade}", quantidade), ("{itens}", itens), ("{disponível}", disponivel), ("{n}", n)):
         texto = texto.replace(marcador, valor)
     return texto
 
