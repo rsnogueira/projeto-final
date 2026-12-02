@@ -222,3 +222,25 @@ def test_da_aplicacoes_sem_pecas_responde_vazio_com_alerta(servico):
     r = servico.da_aplicacoes([35368], texto="palavra inexistente")
     assert r.dados == [] and r.total == 0
     assert CodigoAlerta.PECAS_NAO_ENCONTRADAS in {a.codigo for a in r.alertas}
+
+
+# --- quantidade disponível (PRODUTO.QtdProduto; significado confirmado pelo usuário em 2026-12-01) -------------
+
+def test_quantidade_disponivel_rastreada(servico):
+    quantidade = servico.obter(5580).dados.quantidade_disponivel
+    assert quantidade.normalizado == 15
+    ev = quantidade.evidencia
+    assert (ev.tabela, ev.chave, ev.coluna, ev.valor_original) == ("PRODUTO", {"CodigoProduto": 5580}, "QtdProduto", 15)
+
+
+def test_quantidade_nao_inteira_gera_dado_ausente(servico):
+    r = servico.obter(6238)
+    assert r.dados.quantidade_disponivel.normalizado is None
+    assert any(e.coluna == "QtdProduto" for e in alerta(r, CodigoAlerta.DADO_AUSENTE).evidencias)
+
+
+def test_quantidade_negativa_gera_alerta_de_revisao(servico):
+    r = servico.obter(3118)
+    assert r.dados.quantidade_disponivel.normalizado == -3
+    suspeita = alerta(r, CodigoAlerta.QUANTIDADE_SUSPEITA)
+    assert suspeita.severidade == "revisao" and suspeita.evidencias[0].coluna == "QtdProduto"

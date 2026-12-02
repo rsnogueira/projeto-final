@@ -31,6 +31,7 @@ class CodigoAlerta(StrEnum):
     COMBUSTIVEL_CONFLITANTE = "COMBUSTIVEL_CONFLITANTE"
     PRECO_AUSENTE = "PRECO_AUSENTE"
     PRECO_SUSPEITO = "PRECO_SUSPEITO"
+    QUANTIDADE_SUSPEITA = "QUANTIDADE_SUSPEITA"
     PECAS_NAO_ENCONTRADAS = "PECAS_NAO_ENCONTRADAS"
     APLICACAO_NAO_ENCONTRADA = "APLICACAO_NAO_ENCONTRADA"
     POSSIVEL_PRODUTO_DUPLICADO = "POSSIVEL_PRODUTO_DUPLICADO"
@@ -181,6 +182,10 @@ class Produto(BaseModel):
     numero_produto: ValorRastreado[str]
     preco: ValorRastreado[Decimal] = Field(description="Preço exato da base (sem moeda nem unidade documentadas: pendência P3).")
     qtd_embalagem: ValorRastreado[int]
+    quantidade_disponivel: ValorRastreado[int] = Field(
+        description="Quantidade disponível (PRODUTO.QtdProduto; significado confirmado pelo usuário em 2026-12-01). "
+        "0 é sem estoque; negativo gera QUANTIDADE_SUSPEITA; não inteiro vira null com DADO_AUSENTE."
+    )
     codigos_aplicacao: list[int] = Field(
         description="Aplicações existentes vinculadas à peça. Nas listagens, só as aplicações da consulta; no detalhe, todas."
     )

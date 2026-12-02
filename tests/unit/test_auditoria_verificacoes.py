@@ -111,3 +111,14 @@ def test_aplicacao_com_combustivel_fora_do_filtro_vira_falha_I5(repo, veiculos):
     resposta = veiculos.motorizacoes("kicks", 2018, combustivel="flex")
     assert auditar_resposta(resposta, repo, {"modelo": "kicks", "ano": 2018, "combustivel": "flex"}) == []
     assert "I5" in invariantes(auditar_resposta(resposta, repo, {"modelo": "kicks", "ano": 2018, "combustivel": "gasolina"}))
+
+
+def test_quantidade_disponivel_e_conferida_pela_auditoria(repo, pecas):
+    resposta = pecas.obter(5580)
+    assert auditar_resposta(resposta, repo) == []
+    resposta.dados.quantidade_disponivel.original = 999
+    assert "I1" in invariantes(auditar_resposta(resposta, repo))
+
+
+def test_auditoria_da_base_aponta_quantidade_negativa(repo, veiculos, pecas):
+    assert CodigoAlerta.QUANTIDADE_SUSPEITA in {a.codigo for a in auditar_base(repo, veiculos, pecas)}

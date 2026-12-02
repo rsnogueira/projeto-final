@@ -100,10 +100,15 @@ class ServicoPecas:
             alertas.append(criar_alerta(CodigoAlerta.PRECO_SUSPEITO, [preco.evidencia], **ctx))
         qtd = valor_de(linha, "PRODUTO", chave, "QtdEmbalagem", _inteiro(linha["QtdEmbalagem"]))
         ausente(qtd, "PRODUTO.QtdEmbalagem")
+        # quantidade disponível (QtdProduto, NOT NULL com padrão 0): 0 é sem estoque; negativo é suspeito
+        quantidade = valor_de(linha, "PRODUTO", chave, "QtdProduto", _inteiro(linha["QtdProduto"]))
+        ausente(quantidade, "PRODUTO.QtdProduto")
+        if quantidade.normalizado is not None and quantidade.normalizado < 0:
+            alertas.append(criar_alerta(CodigoAlerta.QUANTIDADE_SUSPEITA, [quantidade.evidencia], **ctx))
 
         produto = Produto(
             codigo_produto=codigo, descricao=descricao, grupo=grupo, numero_produto=numero,
-            preco=preco, qtd_embalagem=qtd, codigos_aplicacao=codigos_aplicacao,
+            preco=preco, qtd_embalagem=qtd, quantidade_disponivel=quantidade, codigos_aplicacao=codigos_aplicacao,
         )
         return produto, alertas
 

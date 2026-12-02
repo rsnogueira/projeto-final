@@ -1,19 +1,32 @@
 -- Base de teste: DDL idêntico ao de Database/SQLite/db_proj_final.db e linhas COPIADAS da base real.
 -- Gerada a partir da base real em 2026-11-10. Única exceção sintética: o vínculo (3118, 35368), marcado abaixo.
 
-CREATE TABLE APLICACAO (
-	CodigoAplicacao		INTEGER NOT NULL, -- pk
-	CodigoFabricante	INTEGER NOT NULL, -- fk
-	CodigoTipoAplicacao	INTEGER NOT NULL, -- fk 
-	FaixaAno			TEXT 	NOT NULL,
-	Motorizacao			TEXT 	NOT NULL,
-	Combustivel			TEXT 	NOT NULL,
-	DescricaoAplicacao	TEXT 	NOT NULL,
-	AnoInicioFabricacao	INTEGER NOT NULL,
-	AnoFimFabricacao	INTEGER,
-	PRIMARY KEY(CodigoAplicacao) ,
-    FOREIGN KEY (CodigoFabricante)   REFERENCES FABRICANTE (CodigoFabricante)     	ON DELETE CASCADE,
-    FOREIGN KEY (CodigoTipoAplicacao) REFERENCES TIPOAPLICACAO (CodigoTipoAplicacao) 	ON DELETE CASCADE
+CREATE TABLE APLICACAO (
+
+	CodigoAplicacao		INTEGER NOT NULL, -- pk
+
+	CodigoFabricante	INTEGER NOT NULL, -- fk
+
+	CodigoTipoAplicacao	INTEGER NOT NULL, -- fk 
+
+	FaixaAno			TEXT 	NOT NULL,
+
+	Motorizacao			TEXT 	NOT NULL,
+
+	Combustivel			TEXT 	NOT NULL,
+
+	DescricaoAplicacao	TEXT 	NOT NULL,
+
+	AnoInicioFabricacao	INTEGER NOT NULL,
+
+	AnoFimFabricacao	INTEGER,
+
+	PRIMARY KEY(CodigoAplicacao) ,
+
+    FOREIGN KEY (CodigoFabricante)   REFERENCES FABRICANTE (CodigoFabricante)     	ON DELETE CASCADE,
+
+    FOREIGN KEY (CodigoTipoAplicacao) REFERENCES TIPOAPLICACAO (CodigoTipoAplicacao) 	ON DELETE CASCADE
+
 );
 CREATE TABLE "FABRICANTE" (
 	"CodigoFabricante"	INTEGER NOT NULL UNIQUE,
@@ -37,14 +50,21 @@ CREATE TABLE "PRODUTO" (
 	"QtdEmbalagem"	INTEGER,
 	"CpoAuxProd25"	TEXT,
 	"PCs"	TEXT,
+	"QtdProduto"	INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY("CodigoProduto")
 );
-CREATE TABLE PRODUTO_APLICACAO (
-    CodigoProduto   INTEGER NOT NULL,
-    CodigoAplicacao INTEGER NOT NULL,
-    PRIMARY KEY (CodigoProduto, CodigoAplicacao),
-    FOREIGN KEY (CodigoProduto)   REFERENCES PRODUTO (CodigoProduto)     ON DELETE CASCADE,
-    FOREIGN KEY (CodigoAplicacao) REFERENCES APLICACAO (CodigoAplicacao) ON DELETE CASCADE
+CREATE TABLE PRODUTO_APLICACAO (
+
+    CodigoProduto   INTEGER NOT NULL,
+
+    CodigoAplicacao INTEGER NOT NULL,
+
+    PRIMARY KEY (CodigoProduto, CodigoAplicacao),
+
+    FOREIGN KEY (CodigoProduto)   REFERENCES PRODUTO (CodigoProduto)     ON DELETE CASCADE,
+
+    FOREIGN KEY (CodigoAplicacao) REFERENCES APLICACAO (CodigoAplicacao) ON DELETE CASCADE
+
 );
 CREATE TABLE "TIPOAPLICACAO" (
 	"CodigoTipoAplicacao"	INTEGER NOT NULL,
@@ -137,3 +157,8 @@ INSERT INTO PRODUTO_APLICACAO (CodigoProduto, CodigoAplicacao) VALUES (11839, 35
 INSERT INTO PRODUTO_APLICACAO (CodigoProduto, CodigoAplicacao) VALUES (1946, 15098);
 -- SINTÉTICO: guia de válvula 'BRONZE' (grupo 7) ligada a uma aplicação com bronzinas (grupo 39), para testar o filtro por grupo.
 INSERT INTO PRODUTO_APLICACAO (CodigoProduto, CodigoAplicacao) VALUES (3118, 35368);
+-- Quantidade disponível (QtdProduto), como na base real: NOT NULL com padrão 0.
+UPDATE PRODUTO SET QtdProduto = 15 WHERE CodigoProduto = 5580;
+-- SINTÉTICO: valor não inteiro (vira null com DADO_AUSENTE) e negativo (QUANTIDADE_SUSPEITA).
+UPDATE PRODUTO SET QtdProduto = 'x' WHERE CodigoProduto = 6238;
+UPDATE PRODUTO SET QtdProduto = -3 WHERE CodigoProduto = 3118;

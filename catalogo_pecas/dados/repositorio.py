@@ -20,7 +20,7 @@ ESQUEMA: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "PRODUTO": (
         ("CodigoProduto",),
         ("CodigoProduto", "DescricaoProduto", "CodigoGrupoProduto", "PrecoProduto", "NumeroProduto",
-         "NumeroProdutoPesq", "CodigoSimilar", "CpoAuxProd5", "QtdEmbalagem", "CpoAuxProd25", "PCs"),
+         "NumeroProdutoPesq", "CodigoSimilar", "CpoAuxProd5", "QtdEmbalagem", "CpoAuxProd25", "PCs", "QtdProduto"),
     ),
     "PRODUTO_APLICACAO": (("CodigoProduto", "CodigoAplicacao"), ("CodigoProduto", "CodigoAplicacao")),
     "TIPOAPLICACAO": (("CodigoTipoAplicacao",), ("CodigoTipoAplicacao", "DescricaoTipoAplicacao")),
@@ -39,7 +39,7 @@ _SELECT_APLICACAO = """
 # Equivalente filtrado de Database/Queries_Uteis/qry_produto_por_veiculo.sql
 _SELECT_PECAS = """
     SELECT pa.CodigoAplicacao, p.CodigoProduto, p.DescricaoProduto, p.CodigoGrupoProduto,
-           g.DescricaoGrupoProduto, p.PrecoProduto, p.NumeroProduto, p.QtdEmbalagem
+           g.DescricaoGrupoProduto, p.PrecoProduto, p.NumeroProduto, p.QtdEmbalagem, p.QtdProduto
       FROM PRODUTO_APLICACAO pa
       JOIN APLICACAO a ON a.CodigoAplicacao = pa.CodigoAplicacao
       JOIN PRODUTO p ON p.CodigoProduto = pa.CodigoProduto
