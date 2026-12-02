@@ -5,8 +5,8 @@ Conversa do requisito preliminar, das boas-vindas até "Veículo encontrado com 
 - `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
 
 - O chatbot consulta a API v1 por HTTP. Ele nunca abre o SQLite.
-- O Gemini só interpreta as mensagens. As respostas saem do catálogo M1 a M39, montadas pelo código com valores da API.
-- O pedido não mostra preço: o orçamento é da fase seguinte, `preparar_orcamento`. Também não confere estoque, porque a base não tem esse dado (P21).
+- O Gemini só interpreta as mensagens. As respostas saem do catálogo M1 a M42, montadas pelo código com valores da API.
+- O pedido não mostra preço: o orçamento é da fase seguinte, `preparar_orcamento`. O estoque é conferido pela `QtdProduto` (quantidade disponível), exposta pela API como `quantidade_disponivel`.
 
 ## Como rodar
 
@@ -113,7 +113,7 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 **Injeção de prompt**
 - A LLM não tem ferramentas: não chama a API nem acessa nada.
 - Ela só devolve um JSON, validado pelo modelo Pydantic `Interpretacao`.
-- Toda resposta ao usuário sai do catálogo M1 a M39, montada pelo código com valores da API.
+- Toda resposta ao usuário sai do catálogo M1 a M42, montada pelo código com valores da API.
 - Valor extraído que não aparece no texto do usuário é descartado (`conferencia.py`).
 - Um valor extraído só entra numa resposta como **trecho literal do texto do usuário** (até 60 caracteres), nunca como a string devolvida pela LLM. Assim, símbolos, homóglifos ou caracteres de controle gerados pela LLM não chegam ao usuário. Tudo o que o chatbot envia passa ainda por uma limpeza final (`limpar_saida`).
 - Uma tentativa de injeção só consegue confundir a interpretação: a pessoa recebe, no máximo, o próprio texto de volta, e nenhum dado inventado chega à resposta.
@@ -165,7 +165,7 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 | `compatibilidade.py` | Regra de compatibilidade de motor (cilindrada, válvulas, código, cilindros, comando). |
 | `selecao.py` | Regra P17 de correspondência de modelo. |
 | `api.py` | Cliente da API v1 (GET e o POST de peças) com transporte injetável (`urllib` ou `TestClient`). |
-| `mensagens.py` | Catálogo M1 a M39 (igual ao da skill) e montagem dos textos. |
+| `mensagens.py` | Catálogo M1 a M42 (igual ao da skill) e montagem dos textos. |
 | `pendencias.py`, `registro.py` | Pendências e TXT da sessão. |
 | `config.py`, `erros.py`, `texto.py` | Configuração, erros e normalização. |
 | `__main__.py` | Laço do terminal. |

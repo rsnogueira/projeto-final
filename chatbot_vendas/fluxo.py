@@ -1,4 +1,4 @@
-"""Máquina de estados da conversa (skill do projeto): decide tudo e responde só com o catálogo M1 a M39.
+"""Máquina de estados da conversa (skill do projeto): decide tudo e responde só com o catálogo M1 a M42.
 
 Sem entrada nem saída: recebe o texto do usuário e devolve as mensagens. A LLM (Interpretador) só interpreta, e
 cada valor que ela extrai é conferido contra o texto do usuário antes de ser usado. Nome e telefone são tratados

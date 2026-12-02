@@ -125,7 +125,7 @@ class Carrinho:
             "status": "confirmado",
             "confirmado_em": confirmado_em,
             "observacoes": ["Sem preço: o orçamento é da fase preparar_orcamento.",
-                            "Estoque não conferido: a base não tem esse dado (pendência P21)."],
+                            "Estoque conferido pela PRODUTO.QtdProduto (quantidade disponível; valores fictícios, pendência P22)."],
             "itens": [{
                 "item": i,
                 "veiculo": dict(item.veiculo),

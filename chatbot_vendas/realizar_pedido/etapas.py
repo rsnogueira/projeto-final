@@ -157,11 +157,16 @@ class EtapasPedido:
 
     # --- estoque (PRODUTO.QtdProduto, a quantidade disponível) ------------------------------------------------------
 
+    @staticmethod
+    def _mesma_opcao(a: Opcao, b: Opcao) -> bool:
+        """Mesma peça (algum código do par em comum): as duas linhas disputam o mesmo estoque."""
+        return bool(set(a.codigos_produto) & set(b.codigos_produto))
+
     def _disponivel_efetivo(self, opcao: Opcao, exceto: int | None = None) -> int:
         """O disponível da opção menos o que já está no pedido dela (a mesma peça pode ser pedida duas vezes).
         `exceto` é o índice de um item que não conta (o próprio item, num ajuste)."""
         no_pedido = sum(item.quantidade for i, item in enumerate(self._carrinho.itens)
-                        if i != exceto and item.opcao.codigos_produto == opcao.codigos_produto)
+                        if i != exceto and self._mesma_opcao(item.opcao, opcao))
         return max(opcao.disponivel() - no_pedido, 0)
 
     def _conferir_estoque(self, quantidade: int) -> list[str]:
@@ -176,14 +181,15 @@ class EtapasPedido:
         return self._perguntar(formatar("M40", disponivel=str(disponivel), peca_escolhida=self._escolhida.texto()),
                                "ACEITA_DISPONIVEL")
 
-    def _responder_oferta(self, aceitou: bool) -> list[str]:
+    def _responder_oferta(self, aceitou: bool, quantidade: int | None = None) -> list[str]:
         assert self._peca is not None and self._escolhida is not None and self._oferta is not None
         pedida, disponivel = self._oferta
+        aceita = quantidade or disponivel
         self.pendencias.adicionar("INFORMATIVA", f"{self._peca.nome.lower()}: {self._escolhida.texto()} pedida {pedida}, "
                                                  f"disponível {disponivel}; o cliente "
-                                                 f"{'aceitou' if aceitou else 'recusou'}")
+                                                 f"{f'aceitou {aceita}' if aceitou else 'recusou'}")
         if aceitou:
-            return self._incluir(disponivel)
+            return self._incluir(aceita)
         return self._descartar_peca("quantidade disponível recusada")
 
     def _sem_estoque(self) -> list[str]:
@@ -256,7 +262,16 @@ class EtapasPedido:
                 return self._responder_oferta(aceitou=True)
             if curta in NEGATIVAS:
                 return self._responder_oferta(aceitou=False)
-            return None
+            palavras_resposta = curta.split()
+            if palavras_resposta and palavras_resposta[0] in ("SIM", "S"):  # "sim, 87"
+                palavras_resposta = palavras_resposta[1:]
+            quantidade = self._quantidade_da_resposta(" ".join(palavras_resposta)) if palavras_resposta else None
+            if quantidade is None:
+                return None
+            assert self._oferta is not None
+            if 1 <= quantidade <= self._oferta[1]:
+                return self._responder_oferta(aceitou=True, quantidade=quantidade)
+            return self._invalida()  # acima do disponível (ou zero): repete a M40
         if self.estado == "MAIS_PECAS":
             if curta in ENCERRAR_PECAS:
                 return self._fechar_veiculo()
@@ -342,12 +357,22 @@ class EtapasPedido:
 
     def _ajustar(self, ajustes: list[tuple[str, int, int | None]]) -> list[str]:
         itens = self._carrinho.itens
-        for acao, numero, quantidade in ajustes:  # nova quantidade acima do disponível: M42, e nada muda
-            if acao == "alterar" and quantidade is not None and 1 <= numero <= len(itens):
-                item = itens[numero - 1]
-                if quantidade > self._disponivel_efetivo(item.opcao, exceto=numero - 1):
-                    return [formatar("M42", quantidade=str(quantidade), peca_escolhida=item.opcao.texto(),
-                                     n=str(numero), quantidade_anterior=str(item.quantidade)), *self._validar()]
+        for acao, numero, quantidade in ajustes:  # comando inválido (item ou quantidade fora da faixa): repete
+            if not 1 <= numero <= len(itens) or (
+                    acao == "alterar" and not (quantidade is not None and 1 <= quantidade <= QUANTIDADE_MAXIMA)):
+                return self._invalida()
+        # o pedido como vai ficar depois de TODOS os comandos da mensagem
+        removidos = {numero for acao, numero, _ in ajustes if acao == "remover"}
+        novas = {numero: quantidade for acao, numero, quantidade in ajustes if acao == "alterar" and quantidade}
+        resultado = {i: novas.get(i, item.quantidade) for i, item in enumerate(itens, start=1) if i not in removidos}
+        for numero, quantidade in novas.items():  # aumento que estoura o disponível da peça: M42, e nada muda
+            item = itens[numero - 1]
+            if numero in removidos or quantidade <= item.quantidade:
+                continue
+            total = sum(q for i, q in resultado.items() if self._mesma_opcao(itens[i - 1].opcao, item.opcao))
+            if total > item.opcao.disponivel():
+                return [formatar("M42", quantidade=str(quantidade), peca_escolhida=item.opcao.texto(),
+                                 n=str(numero), quantidade_anterior=str(item.quantidade)), *self._validar()]
         if not self._carrinho.aplicar(ajustes):
             return self._invalida()
         if self._carrinho.vazio:

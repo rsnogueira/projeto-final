@@ -138,3 +138,55 @@ def test_json_traz_o_estoque_com_evidencia(nova_conversa, tmp_path):
     assert item["estoque"]["codigo_produto"] == 5330
     assert item["estoque"]["quantidade_disponivel"]["evidencia"] == {
         "tabela": "PRODUTO", "chave": {"CodigoProduto": 5330}, "coluna": "QtdProduto", "valor_original": 87}
+
+
+# --- revisão final do branch: reproduções ------------------------------------------------------------------------
+
+def _duas_linhas_esc(nova_conversa, primeira: int, segunda: int):
+    """Duas linhas da mesma válvula ESC (disponível 87) no pedido, já na validação (M30)."""
+    conversa = _livina_esc(nova_conversa, {"e a válvula?": interp(pecas_gerais=["válvula"])})
+    conversa.responder(str(primeira))
+    conversa.responder("e a válvula?")
+    conversa.responder("2")
+    assert conversa.responder(str(segunda)) == [m39(ESC, segunda), M28]
+    assert conversa.responder("não") == [m30((ESC, primeira), (ESC, segunda))]
+    return conversa
+
+
+def test_ajuste_confere_o_pedido_como_vai_ficar(nova_conversa):
+    conversa = _duas_linhas_esc(nova_conversa, 2, 2)
+    assert conversa.responder("item 1: 80 e item 2: 80") == [
+        f"Não temos estoque para 80 de {ESC}. O item 1 continua com 2.", m30((ESC, 2), (ESC, 2))]
+
+
+def test_ajuste_que_tira_um_item_libera_o_estoque_para_outro(nova_conversa):
+    conversa = _duas_linhas_esc(nova_conversa, 80, 5)
+    assert conversa.responder("tirar o 1 e item 2: 85") == [m30((ESC, 85))]
+
+
+def test_ajuste_invalido_nao_vira_m42(nova_conversa):
+    conversa = _duas_linhas_esc(nova_conversa, 2, 2)
+    assert conversa.responder("item 1: 1000") == [m30((ESC, 2), (ESC, 2))]
+
+
+@pytest.mark.parametrize(("resposta", "quantidade"), [("50", 50), ("sim, 87", 87), ("quero 40 unidades", 40)])
+def test_m40_aceita_uma_quantidade_ate_o_disponivel(nova_conversa, resposta, quantidade):
+    conversa = _livina_esc(nova_conversa)
+    conversa.responder("100")
+    assert conversa.responder(resposta) == [m39(ESC, quantidade), M28]
+
+
+def test_m40_com_quantidade_acima_do_disponivel_repete(nova_conversa):
+    conversa = _livina_esc(nova_conversa)
+    conversa.responder("100")
+    assert conversa.responder("90") == [m40(87, ESC)]
+
+
+def test_json_nao_diz_que_o_estoque_nao_foi_conferido(nova_conversa, tmp_path):
+    conversa = _livina_esc(nova_conversa)
+    for resposta in ("2", "não", "sim"):
+        conversa.responder(resposta)
+    observacoes = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8"))[
+        "observacoes"]
+    assert not any("Estoque não conferido" in o for o in observacoes)
+    assert any("PRODUTO.QtdProduto" in o for o in observacoes)

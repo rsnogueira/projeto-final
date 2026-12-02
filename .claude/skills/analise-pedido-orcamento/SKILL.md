@@ -26,11 +26,11 @@ O `CLAUDE.md` do repositório prevalece sobre esta skill em caso de conflito.
 O chatbot identifica o veículo e **realiza o pedido**: busca as peças do veículo na API (`POST /v1/veiculos/pecas`), o cliente escolhe cada peça e a quantidade, valida o pedido e o confirma. Por quê: o pedido confirmado é a entrada da fase seguinte, `preparar_orcamento`.
 - **Sem preço** em nenhuma mensagem. O preço e o total são da fase `preparar_orcamento` (decisão do usuário).
 - **Sem sinônimos.** Peça não encontrada é informada (M29) e registrada para revisão humana.
-- **Sem estoque.** A base não tem esse dado (pendência P21): não diga que há ou que não há estoque.
+- **Estoque pela `QtdProduto`** (quantidade disponível, exposta pela API como `quantidade_disponivel`; significado confirmado pelo usuário em 2026-12-01). Peça sem estoque é informada (M41) e não entra no pedido; quantidade acima do disponível recebe a oferta do disponível (M40); ajuste acima do disponível, a M42. Não diga que há estoque sem o valor da API.
 
 ## Fluxo
 
-Os códigos M1 a M39 são as mensagens fixas de `references/fluxo-e-mensagens.md`, e cada etapa tem os detalhes lá. As chamadas à API, os campos lidos e o que fazer com cada alerta estão em `references/api-por-etapa.md`.
+Os códigos M1 a M42 são as mensagens fixas de `references/fluxo-e-mensagens.md`, e cada etapa tem os detalhes lá. As chamadas à API, os campos lidos e o que fazer com cada alerta estão em `references/api-por-etapa.md`.
 
 1. **Abertura e identificação** (só no chatbot): M1 e M2. Peça nome e telefone e valide pelas regras da referência. Faltando algum, peça de novo só o que faltou. Depois, M3.
 2. **Triagem.** Mensagem incompreensível: M4. Mensagem compreensível que não trata de peça de motor nem de uma pergunta aceitável: M5. Saudação ou agradecimento: responda com M3.
@@ -51,6 +51,7 @@ Os códigos M1 a M39 são as mensagens fixas de `references/fluxo-e-mensagens.md
    - Busque as peças das aplicações do candidato escolhido. Com combustível conflitante na base, use todas as aplicações do motor (decisão do usuário).
    - Para cada peça pedida, aplique a regra de seleção: nenhuma do tipo pedido, M29; correspondência exata com uma linha, escolha direta; exata com várias, M26; só aproximadas, M34. A quantidade vem do pedido ou da M27.
    - Cada item incluído recebe a M39. Sem mais peças na fila, M28. Uma peça nova reaproveita o veículo; outro veículo volta à etapa 5 e **mantém o pedido**.
+   - Antes de incluir, confira o disponível (seção "Estoque (QtdProduto)" da referência): 0 → M41; menor que o pedido → M40; na lista, a linha sem estoque leva " — sem estoque".
    - Ao fechar: o próximo veículo pendente (M19), ou a M30 com os itens, **sem preço**. "Não" leva à M32 (ajuste); "sim" confirma (M31) e grava o JSON do pedido.
    - Motor e combustível não passam de um veículo para outro.
 
