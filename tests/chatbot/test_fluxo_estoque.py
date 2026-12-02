@@ -1,0 +1,140 @@
+"""Validação da quantidade disponível (PRODUTO.QtdProduto) no pedido, sobre a base real (API em processo, LLM simulada).
+
+Livina 2013: válvula ADM (54.484.0071) com 196 e ESC (54.485.0071) com 87; a guia ADM +0,20 (11.2594.207) com 0.
+Sentra 2016: todas as bronzinas com 0.
+"""
+
+import json
+
+import pytest
+from apoio_chatbot import interp, veic
+
+from chatbot_vendas.interpretacao import PecaPedida
+from chatbot_vendas.mensagens import MENSAGENS as M
+
+pytestmark = pytest.mark.base_real
+
+LIVINA = "válvula do Livina 2013"
+ROTEIRO = {LIVINA: interp(veiculos=[veic("Livina", "2013", pecas=["válvula"])]), "oi": interp("saudacao")}
+M10_LIVINA = "Veículo encontrado com sucesso: NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX."
+VEICULO_LIVINA = "NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX"
+ADM = "VALVULA ADM NISSAN TIDA 18 16V (54.484.0071)"
+ESC = "VALVULA ESC NISSAN TIDA 18 16V (54.485.0071)"
+M26_VALVULAS = "\n".join(["Encontrei estas opções de válvula para o seu veículo. Qual delas você deseja?",
+                          f"1. {ADM}", f"2. {ESC}"])
+M28 = M["M28"]
+
+
+def m27(peca: str) -> str:
+    return f"Qual a quantidade de {peca}?"
+
+
+def m39(peca: str, quantidade: int) -> str:
+    return f"Incluído no pedido: {peca}, quantidade {quantidade}."
+
+
+def m40(disponivel: int, peca: str) -> str:
+    return f"Temos {disponivel} de {peca} em estoque. Deseja essa quantidade?"
+
+
+def m41(peca: str) -> str:
+    return f"Não temos {peca} em estoque. A peça não entrou no pedido."
+
+
+def m30(*itens: tuple[str, int]) -> str:
+    linhas = [f"Item {n}, {VEICULO_LIVINA}, {peca}, quantidade {q}" for n, (peca, q) in enumerate(itens, start=1)]
+    return "\n".join(["Confira o seu pedido:", *linhas, "Confirma o pedido?"])
+
+
+def _pendencias(conversa) -> list[str]:
+    return conversa.encerrar().read_text(encoding="utf-8-sig").split("=== Pendências da sessão ===\n", 1)[1].splitlines()
+
+
+def _livina_esc(nova_conversa, roteiro=None):
+    conversa = nova_conversa({**ROTEIRO, **(roteiro or {})})
+    assert conversa.responder(LIVINA) == [M10_LIVINA, M26_VALVULAS]
+    assert conversa.responder("2") == [m27(ESC)]
+    return conversa
+
+
+def test_quantidade_dentro_do_disponivel(nova_conversa):
+    conversa = _livina_esc(nova_conversa)
+    assert conversa.responder("2") == [m39(ESC, 2), M28]
+
+
+def test_acima_do_disponivel_oferece_e_o_cliente_aceita(nova_conversa):
+    conversa = _livina_esc(nova_conversa)
+    assert conversa.responder("100") == [m40(87, ESC)]
+    assert conversa.responder("sim") == [m39(ESC, 87), M28]
+    assert any("pedida 100, disponível 87; o cliente aceitou" in p for p in _pendencias(conversa))
+
+
+def test_acima_do_disponivel_e_o_cliente_recusa(nova_conversa):
+    conversa = _livina_esc(nova_conversa)
+    conversa.responder("100")
+    assert conversa.responder("não") == ["A peça válvula não entrou no pedido.", M28]
+    assert any("pedida 100, disponível 87; o cliente recusou" in p for p in _pendencias(conversa))
+
+
+def test_quantidade_do_pedido_acima_do_disponivel(nova_conversa):
+    texto = "200 válvulas do Livina 2013"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013",
+                                                           pecas=[PecaPedida(nome="válvulas", quantidade="200")])])})
+    assert conversa.responder(texto)[0] == M10_LIVINA
+    assert conversa.responder("2") == [m40(87, ESC)]
+
+
+def test_mesma_opcao_duas_vezes_desconta_o_carrinho(nova_conversa):
+    conversa = _livina_esc(nova_conversa, {"e a válvula?": interp(pecas_gerais=["válvula"])})
+    assert conversa.responder("80") == [m39(ESC, 80), M28]
+    assert conversa.responder("e a válvula?") == [M26_VALVULAS]
+    assert conversa.responder("2") == [m27(ESC)]
+    assert conversa.responder("10") == [m40(7, ESC)]
+
+
+def test_tres_invalidas_na_oferta(nova_conversa):
+    conversa = _livina_esc(nova_conversa)
+    conversa.responder("100")
+    assert conversa.responder("oi") == [m40(87, ESC)]
+    assert conversa.responder("oi") == [m40(87, ESC)]
+    assert conversa.responder("oi") == ["A peça válvula não entrou no pedido.", M28]
+
+
+def test_ajuste_acima_do_disponivel(nova_conversa):
+    conversa = _livina_esc(nova_conversa)
+    conversa.responder("2")
+    assert conversa.responder("não") == [m30((ESC, 2))]
+    assert conversa.responder("não") == [M["M32"]]
+    assert conversa.responder("item 1: 100") == [
+        f"Não temos estoque para 100 de {ESC}. O item 1 continua com 2.", m30((ESC, 2))]
+    assert conversa.responder("item 1: 87") == [m30((ESC, 87))]
+
+
+def test_opcao_sem_estoque_marcada_e_escolhida(nova_conversa):
+    texto = "guia de válvula do Livina 2013"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013", pecas=["guia de válvula"])])})
+    guia_zerada = "GUIA DE VALVULA ADM TIIDA 1.8 16V +0,20 (11.2594.207)"
+    assert conversa.responder(texto)[1] == "\n".join([
+        "Encontrei estas opções de guia de válvula para o seu veículo. Qual delas você deseja?",
+        f"1. {guia_zerada} — sem estoque", "2. GUIA DE VALVULA ADM TIIDA 1.8 16V STD (11.2594.007)",
+        "3. GUIA DE VALVULA ESC TIIDA 1.8 16V +0,20 (11.2595.207)", "4. GUIA DE VALVULA ESC TIIDA 1.8 16V STD (11.2595.007)"])
+    assert conversa.responder("1") == [m41(guia_zerada), M28]
+    assert "[INFORMATIVA] guia de válvula: sem estoque (11.2594.207); não entrou no pedido" in _pendencias(conversa)
+
+
+def test_escolha_direta_sem_estoque(nova_conversa):
+    texto = "bronzina biela std do Sentra 2016"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Sentra", "2016", pecas=["bronzina biela std"])])})
+    assert conversa.responder(texto) == [
+        "Veículo encontrado com sucesso: NISSAN SENTRA, 2016, motor CVVTCS 2.0 L 16V DOHC L4, FLEX.",
+        m41("BRONZINA BIELA NISSAN 1.8 16V / 2.0 16V MR18DE STD (55.386.007)"), M28]
+
+
+def test_json_traz_o_estoque_com_evidencia(nova_conversa, tmp_path):
+    conversa = _livina_esc(nova_conversa)
+    for resposta in ("2", "não", "sim"):
+        conversa.responder(resposta)
+    item = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8"))["itens"][0]
+    assert item["estoque"]["codigo_produto"] == 5330
+    assert item["estoque"]["quantidade_disponivel"]["evidencia"] == {
+        "tabela": "PRODUTO", "chave": {"CodigoProduto": 5330}, "coluna": "QtdProduto", "valor_original": 87}

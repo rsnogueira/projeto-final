@@ -83,6 +83,7 @@ class ItemPedido:
     opcao: Opcao
     quantidade: int
     alertas: list[dict] = field(default_factory=list)
+    estoque: dict | None = None  # código do par que tem o disponível e a sua QtdProduto rastreada
 
 
 @dataclass
@@ -133,6 +134,7 @@ class Carrinho:
                          "produtos": list(item.opcao.produtos)},
                 "quantidade": item.quantidade,
                 "origem_quantidade": "usuário",
+                "estoque": item.estoque,
                 "alertas": item.alertas,
                 # alertas da peça e do veículo (ex.: COMBUSTIVEL_CONFLITANTE continua exigindo revisão)
                 "revisao_humana": any(a.get("severidade") == "revisao"

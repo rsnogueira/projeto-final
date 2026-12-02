@@ -111,7 +111,7 @@ class Conversa(EtapasPedido):
     _ESTADO_DA_CONVERSA = ("pendencias", "estado", "_nome", "_telefone", "_fabricantes", "_pedido", "_fila", "_busca",
                            "_lista", "_lista_aberta", "_candidato", "_ultimo", "_pendente", "_tentativas",
                            "_veiculo", "_fila_pecas", "_peca", "_opcoes", "_aproximado", "_escolhida", "_carrinho",
-                           "_pedidos_gravados", "_pecas_por_aplicacoes")
+                           "_pedidos_gravados", "_pecas_por_aplicacoes", "_oferta")
 
     def responder(self, texto: str) -> list[str]:
         """Uma rodada é uma transação: se falhar no meio, o estado volta ao de antes da mensagem (M22)."""

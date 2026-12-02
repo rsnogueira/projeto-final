@@ -3,13 +3,20 @@
 import json
 
 import pytest
-from apoio_chatbot import conferir_revisao_no_txt, interp, perg, veic
+from apoio_chatbot import EstoqueSimulado, conferir_revisao_no_txt, interp, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.interpretacao import PecaPedida
 from chatbot_vendas.mensagens import MENSAGENS as M
 
 pytestmark = pytest.mark.base_real
+
+
+@pytest.fixture
+def transporte_api(transporte_api):
+    """Conversas do fluxo do pedido, não do estoque: as bronzinas da base real estão com QtdProduto 0, então o estoque
+    é simulado (999). O estoque real é testado em test_fluxo_estoque.py."""
+    return EstoqueSimulado(transporte_api)
 
 SENTRA = "bronzina do Sentra 2016"
 ROTEIRO_SENTRA = {SENTRA: interp(veiculos=[veic("Sentra", "2016", pecas=["bronzina"])])}

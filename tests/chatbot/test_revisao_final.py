@@ -1,12 +1,19 @@
 """Reproduções da revisão final do branch (C1, I1, I3–I7), como cenários de conversa sobre a base real."""
 
 import pytest
-from apoio_chatbot import interp, perg, veic
+from apoio_chatbot import EstoqueSimulado, interp, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.mensagens import MENSAGENS as M
 
 pytestmark = pytest.mark.base_real
+
+
+@pytest.fixture
+def transporte_api(transporte_api):
+    """Conversas do fluxo do pedido, não do estoque: as bronzinas da base real estão com QtdProduto 0, então o estoque
+    é simulado (999). O estoque real é testado em test_fluxo_estoque.py."""
+    return EstoqueSimulado(transporte_api)
 
 FRONTIER = "bronzina do Frontier 2008"
 LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"
