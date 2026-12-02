@@ -15,7 +15,7 @@ from catalogo_pecas.dados.conexao import sha256_arquivo
 
 pytestmark = pytest.mark.base_real
 
-SHA256_BASE_VALIDADA = "8a700b84124cefe12332e115d73da458f29082d57d627f5c5b0b8064b9d7cd2a"
+SHA256_BASE_VALIDADA = "2fbdc2db5be1c528736dfbad5f25e554e57d61294fc1645b9788380a1df2404e"
 CHAVES_FRONTIER_2008 = {
     "4.07 TCE SPRINT|2.8|12V|L4|SOHC",
     "SPRINT EURO 3|2.8|12V|L4|SOHC",

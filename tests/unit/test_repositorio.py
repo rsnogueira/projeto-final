@@ -73,7 +73,7 @@ def test_pecas_de_lista_vazia_de_aplicacoes(repo):
 
 
 def test_pecas_das_aplicacoes_equivalem_a_query_sql_original(repo, conexao_teste):
-    sql_original = (RAIZ / "Database" / "Queries_Uteis" / "qry_produto_por_veiculo.sql").read_text(encoding="utf-8")
+    sql_original = (RAIZ / "tests" / "dados" / "qry_produto_por_veiculo_original.sql").read_text(encoding="utf-8")
     esperado = {(r["CodigoAplicacao"], r["CodigoProduto"]) for r in conexao_teste.execute(sql_original)}
     codigos = [r["CodigoAplicacao"] for r in repo.listar_aplicacoes(None)]
     obtido = {(r["CodigoAplicacao"], r["CodigoProduto"]) for r in repo.listar_pecas_das_aplicacoes(codigos, None)}
