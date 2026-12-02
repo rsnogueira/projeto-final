@@ -127,3 +127,23 @@ def test_refinar_exige_que_todas_as_palavras_estejam_nas_opcoes():
     assert refinar("e o anel 0,50", opcoes) == []
     assert refinar("vocês atendem o Versa?", opcoes) == []
     assert [o.numero for o in refinar("mancal 0,50", opcoes)] == ["55.2"]
+
+
+# --- quantidade disponível da opção (QtdProduto) -----------------------------------------------------------------
+
+def _com_quantidade(codigo: int, numero: str, quantidade) -> dict:
+    item = produto(codigo, "VALVULAS PARA MOTOR", "VALVULA ESC NISSAN TIDA 18 16V", numero)
+    item["quantidade_disponivel"] = {"original": quantidade, "normalizado": quantidade}
+    return item
+
+
+def test_disponivel_do_par_e_o_maior_dos_codigos():
+    [opcao] = agrupar_pares([_com_quantidade(5330, "54.485.0071", 87), _com_quantidade(9999, "#NAC_54.485.0071", 0)])
+    assert (opcao.disponivel(), opcao.codigo_estoque(), opcao.estoque_ausente()) == (87, 5330, False)
+
+
+def test_disponivel_ausente_ou_negativo_conta_zero():
+    [sem_campo] = agrupar_pares([produto(1, "VALVULAS PARA MOTOR", "VALVULA X", "1.1")])
+    assert (sem_campo.disponivel(), sem_campo.estoque_ausente()) == (0, True)
+    [negativo] = agrupar_pares([_com_quantidade(2, "2.2", -3)])
+    assert (negativo.disponivel(), negativo.estoque_ausente()) == (0, False)

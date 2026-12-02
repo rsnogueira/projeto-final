@@ -46,6 +46,23 @@ class Opcao:
     def codigos_produto(self) -> list[int]:
         return [p["codigo_produto"] for p in self.produtos]
 
+    def _quantidades(self) -> list[int | None]:
+        return [(p.get("quantidade_disponivel") or {}).get("normalizado") for p in self.produtos]
+
+    def disponivel(self) -> int:
+        """Quantidade disponível da linha: a MAIOR entre os códigos do par (QtdProduto). Não soma os códigos, para não
+        contar duas vezes se forem o mesmo item (P4). Ausente ou negativo conta como 0 (sem estoque)."""
+        return max((q for q in self._quantidades() if q is not None and q > 0), default=0)
+
+    def codigo_estoque(self) -> int:
+        """O código do par que tem o disponível da linha (o primeiro, no empate)."""
+        quantidades = [q if q is not None else 0 for q in self._quantidades()]
+        return self.produtos[quantidades.index(max(quantidades))]["codigo_produto"]
+
+    def estoque_ausente(self) -> bool:
+        """Nenhum código do par tem a quantidade (valor não inteiro na base, ou o campo não veio da API)."""
+        return all(q is None for q in self._quantidades())
+
 
 @dataclass(frozen=True)
 class Selecao:
