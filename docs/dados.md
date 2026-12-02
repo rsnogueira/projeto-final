@@ -9,7 +9,7 @@ Fonte única: `Database/SQLite/db_proj_final.db`, aberta com `mode=ro` e `PRAGMA
 | `APLICACAO` (veículos) | 131 | `CodigoAplicacao` é a chave. `DescricaoAplicacao`, `FaixaAno`, `AnoInicioFabricacao`, `AnoFimFabricacao`, `Motorizacao` e `Combustivel` são interpretadas (ver regras abaixo). Também usa `CodigoFabricante` e `CodigoTipoAplicacao`. |
 | `FABRICANTE` | 12 | `CodigoFabricante`, `DescricaoFabricante`. Só a NISSAN (73) tem aplicações. |
 | `TIPOAPLICACAO` | 9 | `CodigoTipoAplicacao`, `DescricaoTipoAplicacao` (Leves, Pesados, Utilitários…). |
-| `PRODUTO` (peças) | 5.944 | `DescricaoProduto`, `CodigoGrupoProduto`, `PrecoProduto`, `NumeroProduto`, `QtdEmbalagem`. **Não interpretadas** (pendência P2): `CodigoSimilar`, `CpoAuxProd5`, `CpoAuxProd25`, `PCs`, `NumeroProdutoPesq`, que só aparecem em `campos_nao_interpretados` no detalhe do produto. |
+| `PRODUTO` (peças) | 5.944 | `DescricaoProduto`, `CodigoGrupoProduto`, `PrecoProduto`, `NumeroProduto`, `QtdEmbalagem` e `QtdProduto` (quantidade disponível, acrescentada pelo usuário; `NOT NULL` com padrão 0; ver P22). **Não interpretadas** (pendência P2): `CodigoSimilar`, `CpoAuxProd5`, `CpoAuxProd25`, `PCs`, `NumeroProdutoPesq`, que só aparecem em `campos_nao_interpretados` no detalhe do produto. |
 | `GRUPOPRODUTO` | 27 | `CodigoGrupoProduto`, `DescricaoGrupoProduto` (ex.: 39 = BRONZINA). |
 | `PRODUTO_APLICACAO` | 1.438 | Vínculo peça × aplicação. A chave composta é (`CodigoProduto`, `CodigoAplicacao`). |
 

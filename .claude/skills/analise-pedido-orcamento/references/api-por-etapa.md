@@ -22,7 +22,7 @@ Cada valor da base vem rastreado: `original`, `normalizado` (`null` quando ausen
 | Fabricante (3) | `GET /v1/fabricantes` | `dados[].codigo_fabricante`, `dados[].descricao.normalizado`, `dados[].quantidade_aplicacoes` |
 | Modelo (3) | `GET /v1/veiculos?modelo={modelo}` | `total`, `dados[].descricao`, `dados[].correspondencia` (`tipo`, `confianca`) |
 | Estado da API | `GET /v1/saude` | `somente_leitura`, SHA-256 |
-| Peças do veículo (9) | `POST /v1/veiculos/pecas` com `{"codigos_aplicacao": [...]}` (as aplicações do candidato escolhido; ver "Fase realizar_pedido") | `dados[]`: `codigo_produto`, `grupo`, `descricao`, `numero_produto`, `qtd_embalagem`, `preco` (não exibido); `alertas` (`PRECO_AUSENTE`, `POSSIVEL_PRODUTO_DUPLICADO`, ambos de revisão) |
+| Peças do veículo (9) | `POST /v1/veiculos/pecas` com `{"codigos_aplicacao": [...]}` (as aplicações do candidato escolhido; ver "Fase realizar_pedido") | `dados[]`: `codigo_produto`, `grupo`, `descricao`, `numero_produto`, `qtd_embalagem`, `quantidade_disponivel` (estoque), `preco` (não exibido); `alertas` (`PRECO_AUSENTE`, `POSSIVEL_PRODUTO_DUPLICADO`, ambos de revisão) |
 
 **Não usadas pelo chatbot:** `GET /v1/pecas`, `GET /v1/veiculos/{codigo_aplicacao}/pecas` e `GET /v1/pecas/{codigo_produto}`. O preço só será apresentado na fase `preparar_orcamento`.
 

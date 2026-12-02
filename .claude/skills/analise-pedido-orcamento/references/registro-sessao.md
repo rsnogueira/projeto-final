@@ -52,6 +52,7 @@ Na confirmação (M31), o código grava `saidas/chat/{nome do TXT sem .txt}_pedi
   - `veiculo`: a descrição da M10, `chave_motor`, combustível, `codigos_aplicacao`, `motorizacoes_originais` e `aplicacoes` (as linhas de APLICACAO da API, com evidência), os `alertas` do veículo (ex.: `COMBUSTIVEL_CONFLITANTE`) e a `origem` de cada campo (modelo e ano são os informados pelo usuário, normalizados pela API);
   - `peca`: o texto pedido, a descrição, o número, os `codigos_produto` do par e os produtos da API inteiros, com cada valor rastreado;
   - `quantidade` e `origem_quantidade: "usuário"`;
+  - `estoque`: o código do par que tem o disponível e a sua `quantidade_disponivel` (`PRODUTO.QtdProduto`), com evidência;
   - os `alertas` dos produtos do item e `revisao_humana`, que considera também os alertas do veículo.
 
 A seção precisa conter **todo** alerta de severidade `revisao` das respostas da API usadas na sessão. A validação do CLAUDE.md confere essa consistência.

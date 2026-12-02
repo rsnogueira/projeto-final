@@ -275,3 +275,12 @@ Pedido novo (peça ou veículo) sai do estado atual e segue como no início, **m
 - **Ajuste que esvazia o pedido:** M36.
 - **Peças na fila:** a M29 de uma peça não para a fila; a próxima peça vem na mesma resposta.
 - **Cada inclusão é uma linha nova** do pedido.
+
+### Estoque (QtdProduto)
+
+`quantidade_disponivel` de cada produto vem da API (`PRODUTO.QtdProduto`; significado confirmado pelo usuário em 2026-12-01). O disponível de uma linha é o maior entre os códigos do par `#NAC_`, sem somar, e desconta o que já está no pedido da mesma linha. Valor ausente ou negativo conta como 0.
+- **Na lista (M26, M34):** a linha com disponível 0 ganha ` — sem estoque` no fim. A quantidade exata não aparece na lista.
+- **Escolha de uma linha sem estoque** (pela lista ou direta): M41. A peça não entra, e a fila segue sem perguntar a quantidade.
+- **Quantidade acima do disponível** (positivo): M40, que oferece o disponível. "Sim" inclui o disponível (M39); "não" tira a peça (M37). Na terceira tentativa inválida, M37.
+- **Ajuste acima do disponível** ("item N: Q"): M42 e a M30 de novo. Nada muda no pedido.
+- **Registro:** `[INFORMATIVA]` para peça sem estoque e para oferta aceita ou recusada; o JSON do item traz `estoque` (o código e a `quantidade_disponivel` com evidência).

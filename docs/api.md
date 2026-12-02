@@ -113,6 +113,7 @@ O resultado traz 6 bronzinas (6809, 6810, 6811, 11837, 11838, 11839), **todas se
  "numero_produto": {"original": "55.455.107", "normalizado": "55.455.107", "evidencia": {"…": "…"}},
  "preco": {"original": null, "normalizado": null, "evidencia": {"tabela": "PRODUTO", "chave": {"CodigoProduto": 6810}, "coluna": "PrecoProduto", "valor_original": null}},
  "qtd_embalagem": {"original": 1, "normalizado": 1, "evidencia": {"…": "…"}},
+ "quantidade_disponivel": {"original": 0, "normalizado": 0, "evidencia": {"tabela": "PRODUTO", "chave": {"CodigoProduto": 6810}, "coluna": "QtdProduto", "valor_original": 0}},
  "codigos_aplicacao": [35368, 35369]}
 ```
 
@@ -133,6 +134,7 @@ Sem `chave_motor`, a mesma busca traz também as bronzinas do motor 2.8 SPRINT, 
 | `COMBUSTIVEL_CONFLITANTE` | Mesmo motor com combustíveis diferentes para o mesmo modelo e ano. |
 | `PRECO_AUSENTE` | Peça sem preço na base. |
 | `PRECO_SUSPEITO` | Preço zerado ou negativo. O critério para outros casos suspeitos é a pendência P16. |
+| `QUANTIDADE_SUSPEITA` | Quantidade disponível (`QtdProduto`) negativa. Revisão humana. |
 | `PECAS_NAO_ENCONTRADAS` | O veículo foi encontrado, mas nenhuma peça vinculada atende aos filtros. O contexto traz as aplicações consultadas, o `grupo` e o `texto`. |
 | `CORRESPONDENCIA_PARCIAL_MODELO` | O modelo só foi achado no meio da descrição (confiança baixa). |
 | `DADO_AUSENTE` | Outro valor nulo, por exemplo `QtdEmbalagem`. |

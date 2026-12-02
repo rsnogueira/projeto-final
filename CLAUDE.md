@@ -50,7 +50,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 ### v3 — fase `realizar_pedido`
 - Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido sem preço e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências. Desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
 - Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada, em plano próprio. Onde guardar o cadastro se decide nesse plano: o banco é somente leitura e alterá-lo exige autorização explícita.
-- Estoque: peça sem estoque é informada ao cliente e não entra no pedido. A base não tem dado de estoque, então a regra fica pendente até existir uma fonte autorizada (P21 em `docs/pendencias.md`).
+- Estoque: validado pela `PRODUTO.QtdProduto`, a quantidade disponível (significado confirmado pelo usuário em 2026-12-01). Peça sem estoque é informada ao cliente e não entra no pedido; com estoque menor que o pedido, o chatbot oferece o disponível. A API expõe o valor como `quantidade_disponivel`. Desenho em `docs/superpowers/specs/2026-12-01-estoque-qtdproduto-design.md`.
 
 ### v4 — fase `preparar_orcamento`
 - Preços e montagem do orçamento a partir do pedido confirmado.
@@ -74,7 +74,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 - Stack: FastAPI, Uvicorn, Swagger (gerado pelo FastAPI), pytest para testes. Na v2: LLM Gemini, com a chave em variável de ambiente da sessão, e, opcionalmente, o servidor MCP `fipex`.
 - Base de dados (modelo ER em `Documentacao/MER/modelo_ER_Proj_v1.png`):
   - `APLICACAO`: veículos (`FaixaAno`, `Motorizacao`, `Combustivel`, `DescricaoAplicacao`, `AnoInicioFabricacao`, `AnoFimFabricacao`).
-  - `PRODUTO`: peças (inclui `PrecoProduto`).
+  - `PRODUTO`: peças (inclui `PrecoProduto` e `QtdProduto`, a quantidade disponível).
   - `PRODUTO_APLICACAO`: relação peça × veículo.
   - `FABRICANTE`, `GRUPOPRODUTO`, `TIPOAPLICACAO`: tabelas de apoio.
 
