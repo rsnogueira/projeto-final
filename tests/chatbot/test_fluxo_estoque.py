@@ -123,11 +123,22 @@ def test_opcao_sem_estoque_marcada_e_escolhida(nova_conversa):
 
 
 def test_escolha_direta_sem_estoque(nova_conversa):
-    texto = "bronzina biela std do Sentra 2016"
-    conversa = nova_conversa({texto: interp(veiculos=[veic("Sentra", "2016", pecas=["bronzina biela std"])])})
-    assert conversa.responder(texto) == [
-        "Veículo encontrado com sucesso: NISSAN SENTRA, 2016, motor CVVTCS 2.0 L 16V DOHC L4, FLEX.",
-        m41("BRONZINA BIELA NISSAN 1.8 16V / 2.0 16V MR18DE STD (55.386.007)"), M28]
+    texto = "guia de válvula adm 0,20 do Livina 2013"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013", pecas=["guia de válvula adm 0,20"])])})
+    assert conversa.responder(texto) == [M10_LIVINA, m41("GUIA DE VALVULA ADM TIIDA 1.8 16V +0,20 (11.2594.207)"), M28]
+
+
+def test_bronzina_sem_preco_vira_m29_e_as_ocultadas_vao_para_o_txt(nova_conversa, transporte_api):
+    """Regra de 2026-12-06: peça sem preço não aparece na busca; o alerta da API vira [INFORMATIVA] no TXT."""
+    texto = "bronzina do Sentra 2016"
+    conversa = nova_conversa({texto: interp(veiculos=[veic("Sentra", "2016", pecas=["bronzina"])])})
+    veiculo = "NISSAN SENTRA, 2016, motor CVVTCS 2.0 L 16V DOHC L4, FLEX"
+    assert conversa.responder(texto)[1:] == [f"Não encontramos bronzina para {veiculo}.", M28]
+    [alerta] = [a for r in transporte_api.respostas for a in r.get("alertas") or []
+                if a["codigo"] == "PRODUTOS_SEM_PRECO_OCULTOS"]
+    codigos = ", ".join(str(c) for c in sorted(alerta["contexto"]["codigos_produto"]))
+    assert len(alerta["contexto"]["codigos_produto"]) == 10
+    assert f"[INFORMATIVA] 10 peças sem preço ocultadas para {veiculo}: {codigos}" in _pendencias(conversa)
 
 
 def test_json_traz_o_estoque_com_evidencia(nova_conversa, tmp_path):

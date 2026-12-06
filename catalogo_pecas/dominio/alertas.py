@@ -17,6 +17,7 @@ CATALOGO: dict[CodigoAlerta, tuple[Severidade, str]] = {
     CodigoAlerta.COMBUSTIVEL_CONFLITANTE: ("revisao", "O mesmo motor aparece com combustíveis diferentes para o mesmo modelo e ano."),
     CodigoAlerta.PRECO_AUSENTE: ("revisao", "Preço ausente na base para a peça."),
     CodigoAlerta.PRECO_SUSPEITO: ("revisao", "Preço zerado ou negativo na base; não pode ser usado em orçamento sem revisão."),
+    CodigoAlerta.PRODUTOS_SEM_PRECO_OCULTOS: ("info", "Peças vinculadas sem preço na base (PrecoProduto nulo) não são exibidas: nunca estiveram no estoque."),
     CodigoAlerta.QUANTIDADE_SUSPEITA: ("revisao", "Quantidade disponível negativa na base; não pode ser usada para validar o pedido sem revisão."),
     CodigoAlerta.PECAS_NAO_ENCONTRADAS: ("revisao", "O veículo foi encontrado, mas nenhuma peça vinculada atende aos filtros."),
     CodigoAlerta.APLICACAO_NAO_ENCONTRADA: ("revisao", "Um ou mais códigos de aplicação informados não existem na base; só os existentes foram consultados."),

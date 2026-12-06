@@ -13,10 +13,11 @@ pytestmark = pytest.mark.base_real
 
 
 @pytest.fixture
-def transporte_api(transporte_api):
-    """Conversas do fluxo do pedido, não do estoque: as bronzinas da base real estão com QtdProduto 0, então o estoque
-    é simulado (999). O estoque real é testado em test_fluxo_estoque.py."""
-    return EstoqueSimulado(transporte_api)
+def transporte_api(transporte_api_precificado):
+    """Conversas do fluxo do pedido, não do estoque nem da regra de preço: as bronzinas da base real não têm preço
+    (ficam fora da busca) nem estoque. Usam a cópia precificada da base e estoque simulado (999); o estoque real e a
+    regra de preço são testados em test_fluxo_estoque.py e nos testes da API."""
+    return EstoqueSimulado(transporte_api_precificado)
 
 SENTRA = "bronzina do Sentra 2016"
 ROTEIRO_SENTRA = {SENTRA: interp(veiculos=[veic("Sentra", "2016", pecas=["bronzina"])])}
@@ -83,7 +84,8 @@ def test_pedido_completo_do_sentra(nova_conversa, transporte_api, tmp_path):
     assert unico["quantidade"] == 2 and unico["peca"]["numero"] == "55.386.007"
     assert len(unico["peca"]["codigos_produto"]) == 2
     assert unico["veiculo"]["descricao"] == VEICULO_SENTRA and unico["veiculo"]["codigos_aplicacao"] == [34568, 34569, 34570]
-    assert {a["codigo"] for a in unico["alertas"]} == {"PRECO_AUSENTE", "POSSIVEL_PRODUTO_DUPLICADO"}
+    # cópia precificada da base: só a duplicidade do par #NAC_ continua (o PRECO_AUSENTE some com o preço)
+    assert {a["codigo"] for a in unico["alertas"]} == {"POSSIVEL_PRODUTO_DUPLICADO"}
     bruto = arquivo.read_text(encoding="utf-8-sig")
     assert "Ana" not in bruto and "90000" not in bruto
     caminho = conversa.encerrar()

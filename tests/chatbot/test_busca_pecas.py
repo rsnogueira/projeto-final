@@ -96,8 +96,9 @@ KICKS = [15365, 15366, 15368, 15369, 15370, 15372, 15373, 31383, 31483, 32111, 3
 
 
 @pytest.fixture
-def pecas_de(transporte_api):
-    return lambda codigos: ClienteApi(transporte_api).pecas(codigos)["dados"]
+def pecas_de(transporte_api_precificado):
+    """A regra de seleção sobre as peças reais, inclusive as sem preço (cópia precificada da base)."""
+    return lambda codigos: ClienteApi(transporte_api_precificado).pecas(codigos)["dados"]
 
 
 @pytest.mark.base_real

@@ -122,3 +122,7 @@ def test_quantidade_disponivel_e_conferida_pela_auditoria(repo, pecas):
 
 def test_auditoria_da_base_aponta_quantidade_negativa(repo, veiculos, pecas):
     assert CodigoAlerta.QUANTIDADE_SUSPEITA in {a.codigo for a in auditar_base(repo, veiculos, pecas)}
+
+
+def test_auditoria_confere_o_alerta_de_pecas_sem_preco(repo, pecas):
+    assert auditar_resposta(pecas.da_aplicacao(35368), repo) == []

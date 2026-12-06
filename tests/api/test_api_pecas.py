@@ -1,11 +1,18 @@
 import pytest
 
 
-def test_pecas_da_aplicacao(cliente):
+def _alerta(corpo: dict, codigo: str) -> dict:
+    return next(a for a in corpo["alertas"] if a["codigo"] == codigo)
+
+
+def test_pecas_da_aplicacao_sem_preco_ficam_fora(cliente):
+    """Regra do usuário (2026-12-06): as bronzinas da 35368 não têm preço e não aparecem; o alerta as lista."""
     corpo = cliente.get("/v1/veiculos/35368/pecas", params={"grupo": 39}).json()
-    assert [p["codigo_produto"] for p in corpo["dados"]] == [6810, 11838, 6811, 11839, 6809, 11837]
-    assert all(p["preco"]["normalizado"] is None for p in corpo["dados"])
-    assert "PRECO_AUSENTE" in corpo["revisao_humana"]["motivos"]
+    assert corpo["dados"] == [] and corpo["total"] == 0
+    oculto = _alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")
+    assert oculto["severidade"] == "info"
+    assert sorted(oculto["contexto"]["codigos_produto"]) == [6809, 6810, 6811, 11837, 11838, 11839]
+    assert "PECAS_NAO_ENCONTRADAS" in corpo["revisao_humana"]["motivos"]
 
 
 def test_preco_serializado_como_texto_exato(cliente):
@@ -16,7 +23,8 @@ def test_preco_serializado_como_texto_exato(cliente):
 
 def test_pecas_por_veiculo(cliente):
     corpo = cliente.get("/v1/pecas", params={"modelo": "frontier", "ano": 2008, "grupo": 39}).json()
-    assert corpo["total"] == 8
+    assert corpo["total"] == 0  # as 8 bronzinas não têm preço
+    assert len(_alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")["contexto"]["codigos_produto"]) == 8
     assert (corpo["pagina"], corpo["limite"]) == (1, 50)
     motor = next(a for a in corpo["alertas"] if a["codigo"] == "MOTOR_NAO_IDENTIFICADO")
     assert motor["severidade"] == "revisao"
@@ -26,7 +34,8 @@ def test_pecas_por_chave_de_motor(cliente):
     corpo = cliente.get(
         "/v1/pecas", params={"modelo": "frontier", "ano": 2008, "grupo": 39, "chave_motor": "YD25ETI|2.5|16V|L4|DOHC"}
     ).json()
-    assert corpo["total"] == 6
+    assert corpo["total"] == 0  # as 6 bronzinas do YD25ETI não têm preço
+    assert len(_alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")["contexto"]["codigos_produto"]) == 6
 
 
 def test_detalhe_do_produto(cliente):
@@ -60,8 +69,9 @@ def test_pecas_de_varias_aplicacoes_com_filtro_e_codigo_inexistente(cliente):
     resposta = cliente.post("/v1/veiculos/pecas", json={"codigos_aplicacao": [35368, 999999], "grupo": 39})
     assert resposta.status_code == 200
     corpo = resposta.json()
-    assert [p["codigo_produto"] for p in corpo["dados"]] == [6810, 11838, 6811, 11839, 6809, 11837]
+    assert corpo["dados"] == []  # as bronzinas não têm preço
     assert "APLICACAO_NAO_ENCONTRADA" in corpo["revisao_humana"]["motivos"]
+    assert _alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")
 
 
 def test_pecas_de_varias_aplicacoes_todas_inexistentes_retorna_404(cliente):

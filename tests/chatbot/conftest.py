@@ -1,5 +1,7 @@
 """Fixtures do chatbot: a API v1 em processo (TestClient) como transporte, sem rede, e a fábrica de conversas."""
 
+import shutil
+import sqlite3
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +34,35 @@ class TransporteTestClient:
         if resposta.status_code == 200 and isinstance(corpo, dict):
             self.respostas.append(corpo)
         return resposta.status_code, corpo
+
+
+BANCO_REAL = Path(__file__).resolve().parents[2] / "Database" / "SQLite" / "db_proj_final.db"
+
+
+@pytest.fixture(scope="session")
+def banco_real_precificado(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Cópia da base real, em diretório temporário, em que as peças sem preço recebem preço (1.0) e quantidade (999).
+
+    Desde 2026-12-06 a API não mostra peças sem preço na busca por veículo, e as bronzinas da base real não têm
+    preço. As conversas que testam o fluxo do pedido com bronzinas usam esta cópia; a regra real fica nos testes da
+    API, de estoque (test_fluxo_estoque.py) e do TXT. A base real nunca é alterada."""
+    if not BANCO_REAL.exists():
+        pytest.skip(f"base real ausente: {BANCO_REAL}")
+    destino = tmp_path_factory.mktemp("base_precificada") / "db_proj_final.db"
+    shutil.copyfile(BANCO_REAL, destino)
+    conexao = sqlite3.connect(destino)
+    try:
+        conexao.execute("UPDATE PRODUTO SET PrecoProduto = ?, QtdProduto = ? WHERE PrecoProduto IS NULL", (1.0, 999))
+        conexao.commit()
+    finally:
+        conexao.close()
+    return destino
+
+
+@pytest.fixture
+def transporte_api_precificado(banco_real_precificado: Path):
+    with TestClient(criar_app(banco_real_precificado)) as cliente:
+        yield TransporteTestClient(cliente)
 
 
 @pytest.fixture

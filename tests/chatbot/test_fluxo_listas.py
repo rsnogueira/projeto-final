@@ -10,10 +10,11 @@ pytestmark = pytest.mark.base_real
 
 
 @pytest.fixture
-def transporte_api(transporte_api):
-    """Conversas do fluxo do pedido, não do estoque: as bronzinas da base real estão com QtdProduto 0, então o estoque
-    é simulado (999). O estoque real é testado em test_fluxo_estoque.py."""
-    return EstoqueSimulado(transporte_api)
+def transporte_api(transporte_api_precificado):
+    """Conversas do fluxo do pedido, não do estoque nem da regra de preço: as bronzinas da base real não têm preço
+    (ficam fora da busca) nem estoque. Usam a cópia precificada da base e estoque simulado (999); o estoque real e a
+    regra de preço são testados em test_fluxo_estoque.py e nos testes da API."""
+    return EstoqueSimulado(transporte_api_precificado)
 
 FRONTIER = "bronzina do Frontier 2008"
 LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"

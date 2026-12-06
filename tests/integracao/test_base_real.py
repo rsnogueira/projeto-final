@@ -62,10 +62,10 @@ def test_v2_kicks_2018_combustiveis(cliente):
 
 def test_v3_bronzinas_da_aplicacao_35368(cliente):
     corpo = cliente.get("/v1/veiculos/35368/pecas", params={"grupo": 39}).json()
-    assert {p["codigo_produto"] for p in corpo["dados"]} == {6809, 6810, 6811, 11837, 11838, 11839}
-    assert all(p["preco"]["normalizado"] is None for p in corpo["dados"])
-    assert len(_alerta(corpo, "POSSIVEL_PRODUTO_DUPLICADO")["contexto"]["grupos_duplicidade"]) == 3
-    assert "PRECO_AUSENTE" in corpo["revisao_humana"]["motivos"]
+    # regra do usuário (2026-12-06): as bronzinas não têm preço e ficam fora da busca, listadas no alerta
+    assert corpo["dados"] == []
+    assert set(_alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")["contexto"]["codigos_produto"]) == {6809, 6810, 6811, 11837, 11838, 11839}
+    assert "PECAS_NAO_ENCONTRADAS" in corpo["revisao_humana"]["motivos"]
     assert corpo["revisao_humana"]["necessaria"] is True
 
 
@@ -101,9 +101,10 @@ def test_v8_pecas_por_chave_de_motor(cliente):
     corpo = cliente.get(
         "/v1/pecas", params={"modelo": "frontier", "ano": 2008, "grupo": 39, "chave_motor": "YD25ETI|2.5|16V|L4|DOHC"}
     ).json()
-    assert sorted(p["codigo_produto"] for p in corpo["dados"]) == [6809, 6810, 6811, 11837, 11838, 11839]
+    assert corpo["dados"] == []  # as bronzinas do YD25ETI não têm preço (regra de 2026-12-06)
+    assert set(_alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")["contexto"]["codigos_produto"]) == {6809, 6810, 6811, 11837, 11838, 11839}
     assert "MOTOR_NAO_IDENTIFICADO" not in {a["codigo"] for a in corpo["alertas"]}
-    assert corpo["revisao_humana"]["motivos"] == ["PRECO_AUSENTE", "POSSIVEL_PRODUTO_DUPLICADO"]
+    assert corpo["revisao_humana"]["motivos"] == ["PECAS_NAO_ENCONTRADAS"]
 
 
 def test_v9_kicks_gasolina_mantem_conflito_e_sinaliza_lista_vazia(cliente):
@@ -129,4 +130,4 @@ def test_v6_pecas_de_lista_de_aplicacoes_e_a_uniao(cliente):
     for codigo in (35368, 15365):
         esperado |= {p["codigo_produto"] for p in cliente.get(f"/v1/veiculos/{codigo}/pecas", params={"grupo": 39}).json()["dados"]}
     assert {p["codigo_produto"] for p in corpo["dados"]} == esperado
-    assert {6809, 6810, 6811, 11837, 11838, 11839} <= esperado
+    assert {6809, 6810, 6811, 11837, 11838, 11839} <= set(_alerta(corpo, "PRODUTOS_SEM_PRECO_OCULTOS")["contexto"]["codigos_produto"])

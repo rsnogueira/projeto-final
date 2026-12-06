@@ -139,7 +139,7 @@ def test_urllib_post_envia_json():
 
 
 @pytest.mark.base_real
-def test_pecas_do_sentra_pela_api(transporte_api):
-    resposta = ClienteApi(transporte_api).pecas([34568, 34569, 34570])
-    assert len(resposta["dados"]) == 10
-    assert transporte_api.chamadas[-1] == ("/v1/veiculos/pecas", {"codigos_aplicacao": [34568, 34569, 34570]})
+def test_pecas_do_livina_pela_api(transporte_api):
+    resposta = ClienteApi(transporte_api).pecas([15568])
+    assert len(resposta["dados"]) == 6  # as 12 sem preço ficam fora (regra de 2026-12-06)
+    assert transporte_api.chamadas[-1] == ("/v1/veiculos/pecas", {"codigos_aplicacao": [15568]})

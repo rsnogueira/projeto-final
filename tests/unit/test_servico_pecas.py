@@ -21,21 +21,40 @@ def alerta(resposta, codigo):
     return next(a for a in resposta.alertas if a.codigo == codigo)
 
 
+# Na base de teste, como na real, as bronzinas não têm preço e ficam fora da busca por veículo. Para testar os
+# mecanismos da listagem (duplicidade, filtro, paginação, motor), elas recebem preço numa cópia da base.
+PRECOS_BRONZINAS = "UPDATE PRODUTO SET PrecoProduto = 1.0 WHERE CodigoGrupoProduto = 39;"
+
+
+def _servico_da_base(caminho_banco):
+    from catalogo_pecas.dados.conexao import abrir_somente_leitura
+    from catalogo_pecas.dados.repositorio import Repositorio
+
+    conexao = abrir_somente_leitura(caminho_banco)
+    repo = Repositorio(conexao)
+    return conexao, ServicoPecas(repo, ServicoVeiculos(repo, FONTE), FONTE)
+
+
+@pytest.fixture
+def servico_com_precos(criar_banco):
+    conexao, servico = _servico_da_base(criar_banco(PRECOS_BRONZINAS))
+    yield servico
+    conexao.close()
+
+
 def codigos(resposta) -> list[int]:
     return [p.codigo_produto for p in resposta.dados]
 
 
-def test_pecas_da_aplicacao_sem_preco_geram_revisao(servico):
-    r = servico.da_aplicacao(35368, grupo=39)
-    assert codigos(r) == BRONZINAS_35368_ORDENADAS
-    assert all(p.preco.normalizado is None and p.preco.original is None for p in r.dados)
-    assert alerta(r, CodigoAlerta.PRECO_AUSENTE).contexto["codigos_produto"] == BRONZINAS_35368_ORDENADAS
+def test_detalhe_de_peca_sem_preco_exige_revisao(servico):
+    """Fora da busca por veículo, a peça sem preço continua visível no detalhe, com PRECO_AUSENTE (revisão)."""
+    r = servico.obter(6809)
+    assert r.dados.preco.normalizado is None and r.dados.preco.original is None
     assert CodigoAlerta.PRECO_AUSENTE in r.revisao_humana.motivos
-    assert r.total == 6
 
 
-def test_possivel_duplicidade_nac_sinalizada_sem_mesclar(servico):
-    r = servico.da_aplicacao(35368, grupo=39)
+def test_possivel_duplicidade_nac_sinalizada_sem_mesclar(servico_com_precos):
+    r = servico_com_precos.da_aplicacao(35368, grupo=39)
     assert len(r.dados) == 6
     duplicidade = alerta(r, CodigoAlerta.POSSIVEL_PRODUTO_DUPLICADO)
     assert duplicidade.contexto["grupos_duplicidade"] == [[6810, 11838], [6811, 11839], [6809, 11837]]
@@ -53,8 +72,8 @@ def test_filtro_grupo_bronzina_exclui_guia_de_valvula_bronze(servico):
     # 3118 = "GUIA DE VALVULA TEMPRA 16V BRONZE STD" (grupo GUIAS DE VALVULA, depois de BRONZINA)
     [("std", [6809, 11837, 3118]), ("mancal +0,25", [6810, 11838]), ("bronz", []), ("bronze", [3118])],
 )
-def test_filtro_por_texto_usa_palavras_inteiras(servico, texto, esperado):
-    assert codigos(servico.da_aplicacao(35368, texto=texto)) == esperado
+def test_filtro_por_texto_usa_palavras_inteiras(servico_com_precos, texto, esperado):
+    assert codigos(servico_com_precos.da_aplicacao(35368, texto=texto)) == esperado
 
 
 def test_da_aplicacao_inexistente(servico):
@@ -74,8 +93,8 @@ def test_produto_com_preco_e_grupo_rastreados(servico):
     assert CodigoAlerta.PRECO_AUSENTE not in {a.codigo for a in r.alertas}
 
 
-def test_por_veiculo_sem_chave_motor_com_varios_motores_exige_revisao(servico):
-    r = servico.por_veiculo("frontier", 2008, grupo=39)
+def test_por_veiculo_sem_chave_motor_com_varios_motores_exige_revisao(servico_com_precos):
+    r = servico_com_precos.por_veiculo("frontier", 2008, grupo=39)
     assert codigos(r) == [6656, 11758] + BRONZINAS_35368_ORDENADAS
     motor = alerta(r, CodigoAlerta.MOTOR_NAO_IDENTIFICADO)
     assert motor.severidade == "revisao"
@@ -84,8 +103,8 @@ def test_por_veiculo_sem_chave_motor_com_varios_motores_exige_revisao(servico):
     assert next(p for p in r.dados if p.codigo_produto == 6809).codigos_aplicacao == [35368, 35369]
 
 
-def test_por_veiculo_com_chave_motor_restringe_aplicacoes(servico):
-    r = servico.por_veiculo("frontier", 2008, chave_motor="YD25ETI|2.5|16V|L4|DOHC", grupo=39)
+def test_por_veiculo_com_chave_motor_restringe_aplicacoes(servico_com_precos):
+    r = servico_com_precos.por_veiculo("frontier", 2008, chave_motor="YD25ETI|2.5|16V|L4|DOHC", grupo=39)
     assert codigos(r) == BRONZINAS_35368_ORDENADAS
     assert CodigoAlerta.MOTOR_NAO_IDENTIFICADO not in {a.codigo for a in r.alertas}
     assert r.consulta["chave_motor"] == ParametroEcoado(original="YD25ETI|2.5|16V|L4|DOHC", normalizado="YD25ETI|2.5|16V|L4|DOHC")
@@ -103,8 +122,8 @@ def test_por_veiculo_chave_motor_inexistente(servico):
     assert CodigoAlerta.MOTOR_NAO_ENCONTRADO in {a.codigo for a in r.alertas}
 
 
-def test_paginacao_deterministica(servico):
-    r = servico.por_veiculo("frontier", 2008, grupo=39, pagina=2, limite=3)
+def test_paginacao_deterministica(servico_com_precos):
+    r = servico_com_precos.por_veiculo("frontier", 2008, grupo=39, pagina=2, limite=3)
     assert r.total == 8
     assert codigos(r) == [11838, 6811, 11839]
     assert [6656, 11758] in alerta(r, CodigoAlerta.POSSIVEL_PRODUTO_DUPLICADO).contexto["grupos_duplicidade"]
@@ -191,9 +210,9 @@ def test_da_aplicacoes_e_a_uniao_das_pecas_de_cada_aplicacao(servico):
     assert r.consulta["codigos_aplicacao"].normalizado == "15365,35368"
 
 
-def test_da_aplicacoes_com_um_codigo_equivale_a_da_aplicacao(servico):
-    unico = servico.da_aplicacao(35368, grupo=39)
-    lista = servico.da_aplicacoes([35368], grupo=39)
+def test_da_aplicacoes_com_um_codigo_equivale_a_da_aplicacao(servico_com_precos):
+    unico = servico_com_precos.da_aplicacao(35368, grupo=39)
+    lista = servico_com_precos.da_aplicacoes([35368], grupo=39)
     assert codigos(lista) == codigos(unico) == BRONZINAS_35368_ORDENADAS
     assert [a.codigo for a in lista.alertas] == [a.codigo for a in unico.alertas]
 
@@ -203,12 +222,12 @@ def test_da_aplicacoes_codigos_aplicacao_do_produto_so_da_consulta(servico):
     assert all(p.codigos_aplicacao == [35368] for p in r.dados)
 
 
-def test_da_aplicacoes_remove_codigos_repetidos(servico):
-    assert codigos(servico.da_aplicacoes([35368, 35368], grupo=39)) == BRONZINAS_35368_ORDENADAS
+def test_da_aplicacoes_remove_codigos_repetidos(servico_com_precos):
+    assert codigos(servico_com_precos.da_aplicacoes([35368, 35368], grupo=39)) == BRONZINAS_35368_ORDENADAS
 
 
-def test_da_aplicacoes_codigo_inexistente_gera_alerta_de_revisao(servico):
-    r = servico.da_aplicacoes([35368, 999999], grupo=39)
+def test_da_aplicacoes_codigo_inexistente_gera_alerta_de_revisao(servico_com_precos):
+    r = servico_com_precos.da_aplicacoes([35368, 999999], grupo=39)
     assert codigos(r) == BRONZINAS_35368_ORDENADAS
     assert alerta(r, CodigoAlerta.APLICACAO_NAO_ENCONTRADA).contexto["codigos_aplicacao_inexistentes"] == [999999]
     assert CodigoAlerta.APLICACAO_NAO_ENCONTRADA in r.revisao_humana.motivos
@@ -244,3 +263,48 @@ def test_quantidade_negativa_gera_alerta_de_revisao(servico):
     assert r.dados.quantidade_disponivel.normalizado == -3
     suspeita = alerta(r, CodigoAlerta.QUANTIDADE_SUSPEITA)
     assert suspeita.severidade == "revisao" and suspeita.evidencias[0].coluna == "QtdProduto"
+
+
+# --- peças sem preço fora da busca por veículo (regra do usuário, 2026-12-06) -----------------------------------
+
+BRONZINAS_SEM_PRECO_35368 = [6809, 6810, 6811, 11837, 11838, 11839]
+
+
+def test_pecas_sem_preco_ficam_fora_da_busca_e_viram_alerta(servico):
+    r = servico.da_aplicacao(35368)
+    assert [p.codigo_produto for p in r.dados] == [3118]
+    oculto = alerta(r, CodigoAlerta.PRODUTOS_SEM_PRECO_OCULTOS)
+    assert oculto.severidade == "info"
+    assert sorted(oculto.contexto["codigos_produto"]) == BRONZINAS_SEM_PRECO_35368
+    assert {(e.tabela, e.coluna, e.valor_original) for e in oculto.evidencias} == {("PRODUTO", "PrecoProduto", None)}
+    assert not {CodigoAlerta.PRECO_AUSENTE, CodigoAlerta.POSSIVEL_PRODUTO_DUPLICADO} & {a.codigo for a in r.alertas}
+
+
+def test_alerta_so_lista_as_pecas_que_passariam_no_filtro_de_texto(servico):
+    r = servico.da_aplicacao(35368, texto="mancal std")
+    assert r.dados == []
+    assert sorted(alerta(r, CodigoAlerta.PRODUTOS_SEM_PRECO_OCULTOS).contexto["codigos_produto"]) == [6809, 11837]
+
+
+def test_veiculo_so_com_pecas_sem_preco(servico):
+    r = servico.da_aplicacao(35369)
+    assert r.dados == [] and r.total == 0
+    assert alerta(r, CodigoAlerta.PECAS_NAO_ENCONTRADAS) and alerta(r, CodigoAlerta.PRODUTOS_SEM_PRECO_OCULTOS)
+
+
+def test_varias_aplicacoes_sem_as_pecas_sem_preco(servico):
+    r = servico.da_aplicacoes([35368, 15365])
+    assert sorted(p.codigo_produto for p in r.dados) == [3118, 5580, 5581]
+    assert r.total == 3
+
+
+def test_busca_por_veiculo_conta_so_as_pecas_visiveis(servico):
+    r = servico.por_veiculo("frontier", 2008)
+    assert r.dados and all(p.preco.original is not None for p in r.dados)
+    assert r.total == len(r.dados)
+    assert alerta(r, CodigoAlerta.PRODUTOS_SEM_PRECO_OCULTOS)
+
+
+def test_detalhe_da_peca_sem_preco_continua_respondendo(servico):
+    r = servico.obter(6809)
+    assert r.dados.codigo_produto == 6809 and alerta(r, CodigoAlerta.PRECO_AUSENTE)

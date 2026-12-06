@@ -105,7 +105,14 @@ class EtapasPedido:
         assert self._veiculo is not None
         codigos = tuple(self._veiculo["codigos_aplicacao"])
         if codigos not in self._pecas_por_aplicacoes:
-            self._pecas_por_aplicacoes[codigos] = self._registrar(self._api.pecas(list(codigos)))
+            resposta = self._registrar(self._api.pecas(list(codigos)))
+            for alerta in resposta.get("alertas") or []:  # a API não mostra peças sem preço (regra de 2026-12-06)
+                if alerta.get("codigo") == "PRODUTOS_SEM_PRECO_OCULTOS":
+                    ocultadas = sorted((alerta.get("contexto") or {}).get("codigos_produto") or [])
+                    self.pendencias.adicionar("INFORMATIVA", f"{len(ocultadas)} peças sem preço ocultadas para "
+                                                             f"{self._veiculo['descricao']}: "
+                                                             f"{', '.join(str(c) for c in ocultadas)}")
+            self._pecas_por_aplicacoes[codigos] = resposta
         return self._pecas_por_aplicacoes[codigos]
 
     def _proxima_peca(self) -> list[str]:

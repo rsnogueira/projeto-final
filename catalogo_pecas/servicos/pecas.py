@@ -54,6 +54,22 @@ def alertas_duplicidade(produtos: list[Produto]) -> list[Alerta]:
     )]
 
 
+def separar_sem_preco(produtos: list[Produto]) -> tuple[list[Produto], list[Produto]]:
+    """Regra do usuário (2026-12-06): na busca por veículo, peça com PrecoProduto NULO na base não é exibida, porque
+    nunca esteve no estoque. Só o NULL conta; preço não numérico continua visível, com PRECO_AUSENTE."""
+    visiveis = [p for p in produtos if p.preco.original is not None]
+    ocultos = [p for p in produtos if p.preco.original is None]
+    return visiveis, ocultos
+
+
+def alertas_sem_preco(ocultos: list[Produto]) -> list[Alerta]:
+    """Nada é ocultado em silêncio: o alerta lista as peças fora da busca, com a evidência do preço nulo."""
+    if not ocultos:
+        return []
+    return [criar_alerta(CodigoAlerta.PRODUTOS_SEM_PRECO_OCULTOS, [p.preco.evidencia for p in ocultos],
+                         codigos_produto=[p.codigo_produto for p in ocultos])]
+
+
 def alertas_sem_pecas(produtos: list[Produto], codigos_aplicacao: list[int], grupo: int | None, texto: str | None) -> list[Alerta]:
     """Veículo encontrado, mas nenhuma peça: a ausência afeta o orçamento e exige revisão."""
     if produtos:
@@ -140,8 +156,8 @@ class ServicoPecas:
             return None
         consulta = {"codigo_aplicacao": ecoar_inteiro(codigo_aplicacao), "grupo": ecoar_inteiro(grupo), "texto": ecoar_texto(texto)}
         linhas = self.repo.listar_pecas_das_aplicacoes([codigo_aplicacao], grupo)
-        produtos = self._produtos_das_linhas(linhas, texto)
-        alertas = self._alertas_dos_produtos(produtos, linhas) + alertas_duplicidade(produtos)
+        produtos, ocultos = separar_sem_preco(self._produtos_das_linhas(linhas, texto))
+        alertas = self._alertas_dos_produtos(produtos, linhas) + alertas_duplicidade(produtos) + alertas_sem_preco(ocultos)
         alertas += alertas_sem_pecas(produtos, [codigo_aplicacao], grupo, texto)
         return montar_resposta(consulta, produtos, len(produtos), alertas, self.fonte)
 
@@ -159,8 +175,8 @@ class ServicoPecas:
             "texto": ecoar_texto(texto),
         }
         linhas = self.repo.listar_pecas_das_aplicacoes(existentes, grupo)
-        produtos = self._produtos_das_linhas(linhas, texto)
-        alertas = self._alertas_dos_produtos(produtos, linhas) + alertas_duplicidade(produtos)
+        produtos, ocultos = separar_sem_preco(self._produtos_das_linhas(linhas, texto))
+        alertas = self._alertas_dos_produtos(produtos, linhas) + alertas_duplicidade(produtos) + alertas_sem_preco(ocultos)
         alertas += alertas_sem_pecas(produtos, existentes, grupo, texto)
         inexistentes = [c for c in unicos if c not in existentes]
         if inexistentes:
@@ -204,7 +220,8 @@ class ServicoPecas:
             ))
 
         linhas = self.repo.listar_pecas_das_aplicacoes([linha["CodigoAplicacao"] for linha, _ in pares], grupo)
-        produtos = self._produtos_das_linhas(linhas, texto)
+        produtos, ocultos = separar_sem_preco(self._produtos_das_linhas(linhas, texto))
+        alertas += alertas_sem_preco(ocultos)
         inicio = (pagina - 1) * limite
         pagina_produtos = produtos[inicio:inicio + limite]
         alertas += self._alertas_dos_produtos(pagina_produtos, linhas) + alertas_duplicidade(produtos)
