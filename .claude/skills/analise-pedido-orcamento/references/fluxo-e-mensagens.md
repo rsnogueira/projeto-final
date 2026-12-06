@@ -225,6 +225,7 @@ Decisões do usuário de 2026-11-28; desenho em `docs/superpowers/specs/2026-11-
 ### Busca
 
 - `POST /v1/veiculos/pecas` com os `codigos_aplicacao` do candidato escolhido, depois da P17. Uma chamada por veículo.
+- Peças sem preço (`PrecoProduto` nulo) não aparecem na busca por veículo, porque nunca estiveram no estoque (regra do usuário, 2026-12-06); a API as lista no alerta informativo `PRODUTOS_SEM_PRECO_OCULTOS`. Registre esse alerta como `[INFORMATIVA]`, com os códigos. Não ofereça nem mencione as peças ocultadas.
 - **Combustível conflitante** (o mesmo motor com combustíveis diferentes na base): use todas as aplicações do motor. Se o combustível veio no pedido, a busca de motorizações veio filtrada e esconde o conflito: consulte de novo sem o combustível e, se o mesmo `chave_motor` tiver mais de um combustível, use todas as aplicações dele. Registre `[INFORMATIVA]`.
 
 ### Regra de seleção (determinística)

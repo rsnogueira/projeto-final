@@ -56,6 +56,7 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
 
   Número, quantidade, "sim"/"não" e os comandos de ajuste são entendidos pelo código.
 - **Outro veículo** volta à identificação e mantém o pedido. Uma peça nova sem veículo ("e o pistão?") usa o mesmo veículo.
+- **Peças sem preço:** a API não as mostra na busca por veículo (nunca estiveram no estoque); o alerta `PRODUTOS_SEM_PRECO_OCULTOS` vira `[INFORMATIVA]` no TXT, com os códigos. Hoje nenhuma bronzina tem preço, então "bronzina" recebe a M29.
 - **Estoque** (`PRODUTO.QtdProduto`, exposta pela API como `quantidade_disponivel`):
   - na lista, a opção sem estoque aparece com "— sem estoque"; escolhida, responde a M41, e a peça não entra;
   - quantidade acima do disponível: a M40 oferece o disponível ("sim" inclui; "não" tira a peça);

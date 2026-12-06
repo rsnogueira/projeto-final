@@ -49,6 +49,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 
 ### v3 — fase `realizar_pedido`
 - Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido sem preço e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências. Desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
+- Peças sem preço (`PrecoProduto` nulo) não aparecem na busca por veículo, porque nunca estiveram no estoque (regra do usuário, 2026-12-06); a API as lista no alerta informativo `PRODUTOS_SEM_PRECO_OCULTOS`. Desenho em `docs/superpowers/specs/2026-12-06-pecas-sem-preco-design.md`.
 - Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada, em plano próprio. Onde guardar o cadastro se decide nesse plano: o banco é somente leitura e alterá-lo exige autorização explícita.
 - Estoque: validado pela `PRODUTO.QtdProduto`, a quantidade disponível (significado confirmado pelo usuário em 2026-12-01). Peça sem estoque é informada ao cliente e não entra no pedido; com estoque menor que o pedido, o chatbot oferece o disponível. A API expõe o valor como `quantidade_disponivel`. Desenho em `docs/superpowers/specs/2026-12-01-estoque-qtdproduto-design.md`.
 
@@ -174,7 +175,7 @@ Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalizaç
   - só há veículos Nissan (fabricante 73);
   - não há duplicatas exatas em `APLICACAO`, mas há registros sobrepostos (o mesmo veículo descrito de formas diferentes);
   - há combustíveis conflitantes (ex.: Kicks 2018 aparece como FLEX e como GASOLINA);
-  - a maioria dos produtos não tem preço, e os produtos vinculados formam pares "número" × "`#NAC_`número";
+  - a maioria dos produtos não tem preço, e os produtos vinculados formam pares "número" × "`#NAC_`número" (os `#NAC_` não têm preço e, desde 2026-12-06, não aparecem na busca por veículo);
   - há 212 vínculos `PRODUTO_APLICACAO` para aplicações inexistentes.
 
 ## Validação

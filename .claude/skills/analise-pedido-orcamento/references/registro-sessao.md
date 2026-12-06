@@ -35,7 +35,7 @@ No fim da sessão, inclusive quando ela é interrompida, o código acrescenta a 
 [AMBIGUIDADE] <o que era ambíguo>; escolha do usuário: <escolha> (ou: não resolvida)
 [DADO AUSENTE] <dado> | <evidência>
 [PEÇA NÃO ENCONTRADA] <peça>: <dados do veículo da M10>
-[INFORMATIVA] <ex.: veículo fora da base; opções aproximadas; combustível conflitante; peça que não entrou no pedido; pedido confirmado (o JSON) ou não confirmado ao encerrar, com os itens>
+[INFORMATIVA] <ex.: peças sem preço ocultadas na busca, com os códigos; veículo fora da base; opções aproximadas; combustível conflitante; peça que não entrou no pedido; pedido confirmado (o JSON) ou não confirmado ao encerrar, com os itens>
 [FIPE] <divergência entre FIPE e base, se houver>
 [FALHA] <falha técnica: chamada, código HTTP ou erro da LLM>
 ```

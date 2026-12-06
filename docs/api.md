@@ -135,6 +135,7 @@ Sem `chave_motor`, a mesma busca traz também as bronzinas do motor 2.8 SPRINT, 
 | `PRECO_AUSENTE` | Peça sem preço na base. |
 | `PRECO_SUSPEITO` | Preço zerado ou negativo. O critério para outros casos suspeitos é a pendência P16. |
 | `QUANTIDADE_SUSPEITA` | Quantidade disponível (`QtdProduto`) negativa. Revisão humana. |
+| `PRODUTOS_SEM_PRECO_OCULTOS` | Informativo. Nas três buscas de peças por veículo (`POST /v1/veiculos/pecas`, `GET /v1/veiculos/{codigo_aplicacao}/pecas` e `GET /v1/pecas`), as peças com `PrecoProduto` nulo não são exibidas: nunca estiveram no estoque (regra do usuário, 2026-12-06). O alerta lista os códigos (`contexto.codigos_produto`), com a evidência do preço nulo. O detalhe `GET /v1/pecas/{codigo_produto}` continua mostrando qualquer peça. |
 | `PECAS_NAO_ENCONTRADAS` | O veículo foi encontrado, mas nenhuma peça vinculada atende aos filtros. O contexto traz as aplicações consultadas, o `grupo` e o `texto`. |
 | `CORRESPONDENCIA_PARCIAL_MODELO` | O modelo só foi achado no meio da descrição (confiança baixa). |
 | `DADO_AUSENTE` | Outro valor nulo, por exemplo `QtdEmbalagem`. |
