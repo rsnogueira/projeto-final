@@ -1,6 +1,8 @@
 Temp/*
 .claude/settings.local.json
+.env
 chave_gemini.txt
+.vscode/
 
 # Python
 __pycache__/
