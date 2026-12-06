@@ -11,6 +11,7 @@ openpyxl==3.1.5
 # chatbot (v2; nunca importado por catalogo_pecas)
 google-genai==3.6.1
 gradio==6.33.0  # interface web do chatbot (chatbot_vendas/web.py)
+python-dotenv==1.2.4  # lê o .env da raiz do projeto (chatbot_vendas/config.py)
 
 # testes
 pytest==9.2.0

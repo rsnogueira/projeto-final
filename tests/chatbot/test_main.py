@@ -42,6 +42,20 @@ def test_sem_chave_retorna_1():
     assert "GEMINI_API_KEY" in saidas[0]
 
 
+def test_sem_ambiente_explicito_le_o_env(tmp_path, monkeypatch, transporte_falho):
+    """Chamado como `python -m chatbot_vendas`: a chave vem do .env quando a sessão não a define."""
+    from chatbot_vendas import config
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    arquivo = tmp_path / ".env"
+    arquivo.write_text(f"GEMINI_API_KEY={CHAVE}\n", encoding="utf-8")
+    monkeypatch.setattr(config, "ARQUIVO_ENV", arquivo)
+    saidas: list[str] = []
+    assert main(saida=saidas.append, entrada=_entrada(), transporte=transporte_falho,
+                interpretador=InterpretadorFalso({})) == 1
+    assert "A API não respondeu" in saidas[0]  # passou da chave: ela veio do .env
+
+
 def test_api_fora_retorna_1(tmp_path, transporte_falho):
     saidas: list[str] = []
     assert main(ambiente=_ambiente(tmp_path), saida=saidas.append, entrada=_entrada(),

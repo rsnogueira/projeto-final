@@ -1,6 +1,6 @@
 """Página web do chatbot (Gradio), no estilo WhatsApp: .venv\\Scripts\\python.exe -m chatbot_vendas.web
 
-Com a API no ar e GEMINI_API_KEY definida, abre em http://127.0.0.1:7860 (só neste computador; sem link público).
+Com a API no ar e GEMINI_API_KEY no .env ou na sessão, abre em http://127.0.0.1:7860 (só neste computador; sem link público).
 Cada aba do navegador tem a sua Conversa (a mesma do terminal) e o seu TXT, gravado quando a conversa é encerrada:
 pelo botão "Encerrar conversa", ao digitar "sair", ao fechar ou recarregar a aba, por inatividade (30 minutos) ou
 quando o servidor é parado.
@@ -20,6 +20,7 @@ from collections.abc import Callable, Mapping  # noqa: E402
 
 import gradio as gr  # noqa: E402
 
+from chatbot_vendas.config import ler_ambiente  # noqa: E402
 from chatbot_vendas.entrada import limpar_entrada  # noqa: E402
 from chatbot_vendas.erros import ConfiguracaoInvalida, FalhaTecnica  # noqa: E402
 from chatbot_vendas.fluxo import Conversa  # noqa: E402
@@ -229,7 +230,10 @@ def parametros_de_lancamento(ambiente: Mapping[str, str]) -> dict:
             "theme": tema, "css": CSS}
 
 
-def main(ambiente: Mapping[str, str] = os.environ) -> int:
+def main(ambiente: Mapping[str, str] | None = None) -> int:
+    """Sem `ambiente`, usa as variáveis da sessão completadas pelo .env da raiz do projeto."""
+    if ambiente is None:
+        ambiente = ler_ambiente(os.environ)
     try:
         _config, fabrica = preparar(ambiente)
         parametros = parametros_de_lancamento(ambiente)

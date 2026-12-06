@@ -139,6 +139,25 @@ def test_parar_o_servidor_grava_os_txt_das_conversas_abertas(tmp_path, transport
     assert "=== Pendências da sessão ===" in txt
 
 
+def test_main_sem_ambiente_explicito_le_o_env(tmp_path, monkeypatch):
+    """Chamado como `python -m chatbot_vendas.web`: o ambiente recebido inclui as variáveis do .env."""
+    from chatbot_vendas import config
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    arquivo = tmp_path / ".env"
+    arquivo.write_text("GEMINI_API_KEY=do-arquivo\n", encoding="utf-8")
+    monkeypatch.setattr(config, "ARQUIVO_ENV", arquivo)
+    recebidos = []
+
+    def preparar_falso(ambiente):
+        recebidos.append(dict(ambiente))
+        raise ConfiguracaoInvalida("parar aqui")
+
+    monkeypatch.setattr(web, "preparar", preparar_falso)
+    assert web.main() == 1
+    assert recebidos[0]["GEMINI_API_KEY"] == "do-arquivo"
+
+
 def test_fechar_a_aba_encerra_na_hora(tmp_path, transporte_api):
     """I1: o Gradio só apaga o estado da aba fechada 1 hora depois; o unload encerra na hora."""
     web.abrir(_fabrica(tmp_path, transporte_api), "aba-i1")

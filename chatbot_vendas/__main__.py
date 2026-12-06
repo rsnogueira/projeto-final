@@ -1,10 +1,11 @@
-"""Terminal do chatbot: .venv\\Scripts\\python.exe -m chatbot_vendas (com a API v1 no ar e GEMINI_API_KEY definida)."""
+"""Terminal do chatbot: .venv\\Scripts\\python.exe -m chatbot_vendas (API v1 no ar; GEMINI_API_KEY no .env ou na sessão)."""
 
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 
 from chatbot_vendas.api import Transporte
+from chatbot_vendas.config import ler_ambiente
 from chatbot_vendas.entrada import limpar_entrada
 from chatbot_vendas.erros import ConfiguracaoInvalida, FalhaTecnica
 from chatbot_vendas.interpretacao import Interpretador
@@ -23,11 +24,13 @@ def _reconfigurar_utf8() -> None:
 
 
 def main(argv: Sequence[str] | None = None, *, entrada: Callable[[str], str] = input,
-         saida: Callable[[str], None] = print, ambiente: Mapping[str, str] = os.environ,
+         saida: Callable[[str], None] = print, ambiente: Mapping[str, str] | None = None,
          transporte: Transporte | None = None, interpretador: Interpretador | None = None) -> int:
+    """Sem `ambiente`, usa as variáveis da sessão completadas pelo .env da raiz do projeto."""
     _reconfigurar_utf8()
     try:
-        _config, fabrica = preparar(ambiente, transporte, interpretador)
+        _config, fabrica = preparar(ler_ambiente(os.environ) if ambiente is None else ambiente,
+                                    transporte, interpretador)
     except (ConfiguracaoInvalida, FalhaTecnica) as erro:
         saida(str(erro))
         return 1
