@@ -10,7 +10,7 @@ REFERENCIA = (Path(__file__).resolve().parents[2] / ".claude" / "skills" / "anal
 
 
 def test_catalogo_igual_ao_da_skill():
-    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 44)]
+    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 46)]
     texto = REFERENCIA.read_text(encoding="utf-8")
     # mensagem de várias linhas (M30): cada linha está na skill (a tabela não comporta quebra de linha)
     ausentes = {codigo: msg for codigo, msg in MENSAGENS.items()
@@ -27,14 +27,23 @@ def test_formatar_mensagens_do_estoque():
 
 
 def test_formatar_mensagens_do_pedido():
-    assert formatar("M27", peca_escolhida="BRONZINA X (55.1)") == "Qual a quantidade de BRONZINA X (55.1)?"
+    assert formatar("M27", peca_escolhida="EIXO X (52.0)", preco="R$ 449,61") == (
+        "Qual a quantidade de EIXO X (52.0)? Preço unitário: R$ 449,61.")
+    assert formatar("M45", peca_escolhida="GUIA Y (11.7)", pecas_por_conjunto="24", preco="R$ 9,12") == (
+        "Quantos conjuntos de GUIA Y (11.7) você deseja? Cada conjunto tem 24 peças e custa R$ 9,12.")
     assert formatar("M29", peca="bronzina", dados_do_veiculo="NISSAN LIVINA, 2013") == (
         "Não encontramos bronzina para NISSAN LIVINA, 2013.")
-    assert formatar("M39", peca_escolhida="ANEL Y (58.2)", quantidade="4") == (
-        "Incluído no pedido: ANEL Y (58.2), quantidade 4.")
-    assert formatar("M30", itens="Item 1, V, P, quantidade 2") == (
-        "Confira o seu pedido:\nItem 1, V, P, quantidade 2\nConfirma o pedido?")
-    assert mensagens.ITEM_PEDIDO.format(n=1, veiculo="V", peca="P", quantidade=2) == "Item 1, V, P, quantidade 2"
+    assert formatar("M39", peca_escolhida="GUIA Y (11.7)", quantidade_do_item="2 conjuntos de 24 peças",
+                    preco="R$ 9,12 o conjunto", total="R$ 18,24") == (
+        "Incluído no pedido: GUIA Y (11.7), 2 conjuntos de 24 peças, R$ 9,12 o conjunto, total R$ 18,24.")
+    assert formatar("M30", itens="Item 1, V, P, quantidade 2", total="R$ 10,00") == (
+        "Confira o seu pedido:\nItem 1, V, P, quantidade 2\nTotal do pedido: R$ 10,00\nConfirma o pedido?")
+    assert formatar("M44", peca_escolhida="X") == "Não temos o preço de X confirmado. A peça não entrou no pedido."
+    assert mensagens.ITEM_PEDIDO.format(n=1, veiculo="V", peca="P", quantidade="quantidade 2",
+                                        preco="valor unitário R$ 5,00", total="R$ 10,00") == (
+        "Item 1, V, P, quantidade 2, valor unitário R$ 5,00, total R$ 10,00")
+    assert mensagens.SEPARADOR_LISTA == " — "
+    assert mensagens.SEM_PRECO == " — preço indisponível"
 
 
 def test_formatar_m7():

@@ -1,13 +1,16 @@
-"""Carrinho do pedido: itens, quantidades, comandos de ajuste, linhas da M30 (sem preço) e o JSON do pedido.
+"""Carrinho do pedido: itens, quantidades, comandos de ajuste, linhas da M30 (com preço e total) e o JSON do pedido.
 
-Tudo determinístico, sem LLM: a quantidade e os ajustes saem do texto do usuário por regras fixas.
+Tudo determinístico, sem LLM: a quantidade e os ajustes saem do texto do usuário por regras fixas, e os totais são
+calculados em Decimal (preço da unidade de venda × quantidade; o pedido é a soma dos itens).
 """
 
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from chatbot_vendas.mensagens import ITEM_PEDIDO
 from chatbot_vendas.realizar_pedido.busca_pecas import Opcao
+from chatbot_vendas.realizar_pedido.preco import MOEDA, PrecoVenda, descrever_quantidade, reais
 from chatbot_vendas.texto import normalizar
 
 QUANTIDADE_MAXIMA = 999
@@ -81,9 +84,14 @@ class ItemPedido:
     veiculo: dict
     peca_solicitada: str
     opcao: Opcao
-    quantidade: int
+    quantidade: int  # em unidades de venda: conjuntos quando QtdEmbalagem > 1
+    preco: PrecoVenda
     alertas: list[dict] = field(default_factory=list)
     estoque: dict | None = None  # código do par que tem o disponível e a sua QtdProduto rastreada
+
+    @property
+    def total(self) -> Decimal:
+        return self.preco.total(self.quantidade)
 
 
 @dataclass
@@ -112,19 +120,28 @@ class Carrinho:
         self.itens = [item for i, item in enumerate(self.itens, start=1) if i not in removidos]
         return True
 
+    def total(self) -> Decimal:
+        return sum((item.total for item in self.itens), Decimal("0"))
+
     def linhas(self) -> list[str]:
         return [ITEM_PEDIDO.format(n=i, veiculo=item.veiculo["descricao"], peca=item.opcao.texto(),
-                                   quantidade=item.quantidade)
+                                   quantidade=descrever_quantidade(item.quantidade, item.preco.embalagem),
+                                   preco=item.preco.texto_item(), total=reais(item.total))
                 for i, item in enumerate(self.itens, start=1)]
 
     def para_json(self, sessao: str, numero: int, confirmado_em: str) -> dict:
-        """O pedido confirmado, com os produtos da API inteiros (cada valor com evidência). Sem nome nem telefone."""
+        """O pedido confirmado, com os produtos da API inteiros (cada valor com evidência). Sem nome nem telefone.
+        Valores em texto decimal exato (sem arredondar), para que os totais possam ser recalculados."""
         return {
             "sessao": sessao,
             "pedido": numero,
             "status": "confirmado",
             "confirmado_em": confirmado_em,
-            "observacoes": ["Sem preço: o orçamento é da fase preparar_orcamento.",
+            "moeda": MOEDA,
+            "total_pedido": str(self.total()),
+            "observacoes": ["Preços em reais da PRODUTO.PrecoProduto: por unidade quando QtdEmbalagem = 1 e por "
+                            "conjunto indivisível de QtdEmbalagem peças quando maior; a quantidade conta unidades de "
+                            "venda (decisão do usuário, 2026-12-06).",
                             "Estoque conferido pela PRODUTO.QtdProduto (quantidade disponível; valores fictícios, pendência P22)."],
             "itens": [{
                 "item": i,
@@ -134,6 +151,10 @@ class Carrinho:
                          "produtos": list(item.opcao.produtos)},
                 "quantidade": item.quantidade,
                 "origem_quantidade": "usuário",
+                "preco": {"moeda": MOEDA, "unidade_venda": "conjunto" if item.preco.conjunto else "unidade",
+                          "pecas_por_unidade_venda": item.preco.embalagem,
+                          "valor_unidade_venda": str(item.preco.valor), "total_item": str(item.total),
+                          "codigo_produto": item.preco.codigo_produto, "evidencias": list(item.preco.evidencias)},
                 "estoque": item.estoque,
                 "alertas": item.alertas,
                 # alertas da peça e do veículo (ex.: COMBUSTIVEL_CONFLITANTE continua exigindo revisão)

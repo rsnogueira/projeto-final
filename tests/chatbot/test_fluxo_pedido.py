@@ -5,10 +5,11 @@ estoque reais: válvulas e guias do Livina 2013, camisas e guias do Frontier 200
 válvulas do March. Bronzina (sem preço em toda a base) é o caso de peça não encontrada (M29).
 """
 
+import copy
 import json
 
 import pytest
-from apoio_chatbot import conferir_revisao_no_txt, interp, perg, veic
+from apoio_chatbot import conferir_revisao_no_txt, interp, linha_item, m27, m30, m39, opcao, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.interpretacao import PecaPedida
@@ -32,30 +33,21 @@ def lista(cabecalho: str, itens: list[str]) -> str:
 
 
 def m26(peca: str, itens: list[str]) -> str:
-    return lista(f"Encontrei estas opções de {peca} para o seu veículo. Qual delas você deseja?", itens)
+    """Lista M26; cada item é a peça escolhida "{descrição} ({número})", e o preço entra pela base real."""
+    return lista(f"Encontrei estas opções de {peca} para o seu veículo. Qual delas você deseja?",
+                 [opcao(i.removesuffix(" — sem estoque"), i.endswith(" — sem estoque")) for i in itens])
 
 
 M26_VALVULAS = m26("válvula", [ADM, ESC])
-
-
-def m27(peca: str) -> str:
-    return f"Qual a quantidade de {peca}?"
 
 
 def m33(peca: str) -> str:
     return f"A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peca}?"
 
 
-def m39(peca: str, quantidade: int) -> str:
-    return f"Incluído no pedido: {peca}, quantidade {quantidade}."
-
-
-def m30(*linhas: str) -> str:
-    return "\n".join(["Confira o seu pedido:", *linhas, "Confirma o pedido?"])
-
-
-def item(n: int, veiculo: str, peca: str, quantidade: int) -> str:
-    return f"Item {n}, {veiculo}, {peca}, quantidade {quantidade}"
+def item(n: int, veiculo: str, peca: str, quantidade: int) -> tuple[str, str, int]:
+    """Um item da M30 (o número é a posição na lista)."""
+    return veiculo, peca, quantidade
 
 
 def _pendencias(conversa) -> list[str]:
@@ -85,6 +77,13 @@ def test_pedido_completo(nova_conversa, transporte_api, tmp_path):
     assert unico["peca"]["codigos_produto"] == [5330]  # sem o par #NAC_, que não tem preço e não aparece
     assert unico["veiculo"]["descricao"] == VEICULO_LIVINA and unico["veiculo"]["codigos_aplicacao"] == [15568]
     assert unico["alertas"] == []  # com preço e sem par #NAC_: nada a revisar na peça
+    assert unico["preco"] == {
+        "moeda": "BRL", "unidade_venda": "conjunto", "pecas_por_unidade_venda": 8,
+        "valor_unidade_venda": "49.27", "total_item": "98.54", "codigo_produto": 5330,
+        "evidencias": [
+            {"tabela": "PRODUTO", "chave": {"CodigoProduto": 5330}, "coluna": "PrecoProduto", "valor_original": 49.27},
+            {"tabela": "PRODUTO", "chave": {"CodigoProduto": 5330}, "coluna": "QtdEmbalagem", "valor_original": 8}]}
+    assert (dados["moeda"], dados["total_pedido"]) == ("BRL", "98.54")
     bruto = arquivo.read_text(encoding="utf-8-sig")
     assert "Ana" not in bruto and "90000" not in bruto
     caminho = conversa.encerrar()
@@ -125,7 +124,7 @@ def test_varias_pecas_com_quantidade(nova_conversa):
     assert conversa.responder("1") == [
         "Veículo encontrado com sucesso: NISSAN FRONTIER, 2008, motor 4.07 TCE SPRINT 2.8 12V L4 SOHC, DIESEL.",
         m26("camisas", camisas)]
-    assert conversa.responder("1") == [m39(camisas[0], 2), m26("guias", guias)]
+    assert conversa.responder("1") == [m39(camisas[0].removesuffix(" — sem estoque"), 2), m26("guias", guias)]
     assert conversa.responder("6") == [m39(guias[5], 4), M28]
 
 
@@ -134,7 +133,7 @@ def test_detalhe_que_nao_casa_vira_m34(nova_conversa):
     conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013", pecas=["válvula de escape"])])})
     assert conversa.responder(texto)[1] == lista(
         "Não encontrei exatamente válvula de escape para o seu veículo. Estas são as opções mais próximas. "
-        "Alguma delas serve?", [ADM, ESC])
+        "Alguma delas serve?", [opcao(ADM), opcao(ESC)])
     assert any("[INFORMATIVA] válvula de escape: sem correspondência exata" in p for p in _pendencias(conversa))
 
 
@@ -174,7 +173,7 @@ def test_combustivel_escolhido_na_m9_usa_todo_o_motor(nova_conversa, transporte_
     texto = "guia de válvula do Kicks 2018"
     conversa = nova_conversa({texto: interp(veiculos=[veic("Kicks", "2018", pecas=["guia de válvula"])])})
     conversa.responder(texto)
-    assert conversa.responder("2")[1].endswith(GUIAS_KICKS[1])
+    assert conversa.responder("2")[1].endswith(opcao(GUIAS_KICKS[1]))
     assert ("/v1/veiculos/pecas", {"codigos_aplicacao": KICKS_TODOS}) in transporte_api.chamadas
 
 
@@ -295,7 +294,7 @@ def test_sessao_encerrada_sem_confirmar(nova_conversa, tmp_path):
     conversa = _livina_com_um_item(nova_conversa)
     pendencias = _pendencias(conversa)
     assert not list((tmp_path / "chat").glob("*_pedido_*.json"))
-    assert f"[INFORMATIVA] pedido não confirmado (sessão encerrada): {item(1, VEICULO_LIVINA, ESC, 2)}" in pendencias
+    assert f"[INFORMATIVA] pedido não confirmado (sessão encerrada): {linha_item(1, VEICULO_LIVINA, ESC, 2)}" in pendencias
 
 
 class _TransporteControlado:
@@ -316,6 +315,73 @@ def test_falha_na_busca_de_pecas_desfaz_a_rodada(nova_conversa, transporte_api):
     assert conversa.estado == "LIVRE"
     transporte.falhar = False
     assert conversa.responder(PEDIDO) == [M10_LIVINA, M26_VALVULAS]
+
+
+# --- preço no pedido (regra do usuário de 2026-12-06) -------------------------------------------------------------
+
+class _TransporteAlterado:
+    """A API real, com os produtos da busca por veículo alterados (casos que a base não tem nas peças exibidas)."""
+
+    def __init__(self, base, alterar):
+        self.base, self.alterar = base, alterar
+
+    def __call__(self, caminho, parametros, corpo=None):
+        status, resposta = self.base(caminho, parametros, corpo)
+        if caminho == "/v1/veiculos/pecas" and status == 200:
+            resposta = copy.deepcopy(resposta)
+            for produto in resposta["dados"]:
+                if produto["codigo_produto"] == 5330:  # válvula ESC do Livina
+                    self.alterar(produto)
+        return status, resposta
+
+
+def _preco_zerado(produto):
+    produto["preco"].update(original=0.0, normalizado="0")
+
+
+def _embalagem_ausente(produto):
+    produto["qtd_embalagem"].update(original=None, normalizado=None)
+
+
+@pytest.mark.parametrize("alterar", [_preco_zerado, _embalagem_ausente])
+def test_opcao_sem_preco_confiavel_marcada_e_nao_entra(nova_conversa, transporte_api, alterar):
+    conversa = nova_conversa(ROTEIRO, transporte=_TransporteAlterado(transporte_api, alterar))
+    assert conversa.responder(PEDIDO) == [M10_LIVINA, lista(
+        "Encontrei estas opções de válvula para o seu veículo. Qual delas você deseja?",
+        [opcao(ADM), f"{ESC} — preço indisponível"])]
+    assert conversa.responder("2") == [f"Não temos o preço de {ESC} confirmado. A peça não entrou no pedido.", M28]
+    pendencias = _pendencias(conversa)
+    assert any(p.startswith(f"[REVISÃO] preço não confirmado para {ESC}") and "5330" in p for p in pendencias)
+    assert "[INFORMATIVA] válvula: sem preço confirmado (54.485.0071); não entrou no pedido" in pendencias
+
+
+def test_produto_vendido_por_unidade(nova_conversa, transporte_api, tmp_path):
+    def por_unidade(produto):
+        produto["qtd_embalagem"].update(original=1, normalizado=1)
+
+    conversa = nova_conversa(ROTEIRO, transporte=_TransporteAlterado(transporte_api, por_unidade))
+    assert conversa.responder(PEDIDO)[1].endswith(f"2. {ESC} — R$ 49,27 a unidade")
+    assert conversa.responder("2") == [f"Qual a quantidade de {ESC}? Preço unitário: R$ 49,27."]
+    assert conversa.responder("3") == [f"Incluído no pedido: {ESC}, quantidade 3, R$ 49,27 cada, total R$ 147,81.", M28]
+    assert conversa.responder("não") == ["\n".join([
+        "Confira o seu pedido:", f"Item 1, {VEICULO_LIVINA}, {ESC}, quantidade 3, valor unitário R$ 49,27, total R$ 147,81",
+        "Total do pedido: R$ 147,81", "Confirma o pedido?"])]
+    conversa.responder("sim")
+    dados = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8"))
+    assert dados["itens"][0]["preco"]["unidade_venda"] == "unidade"
+
+
+def test_total_do_pedido_com_dois_itens_e_ajuste(nova_conversa):
+    guia = "e a guia de válvula?"
+    conversa = _livina_com_um_item(nova_conversa, {guia: interp(pecas_gerais=["guia de válvula"])})
+    conversa.responder(guia)
+    conversa.responder("2")
+    conversa.responder("3")
+    assert conversa.responder("não") == [m30((VEICULO_LIVINA, ESC, 2), (VEICULO_LIVINA, GUIA_ADM_STD, 3))]
+    assert m30((VEICULO_LIVINA, ESC, 2), (VEICULO_LIVINA, GUIA_ADM_STD, 3)).endswith(
+        "Total do pedido: R$ 130,73\nConfirma o pedido?")  # 2 × 49,27 + 3 × 10,73
+    conversa.responder("não")
+    assert conversa.responder("item 2: 1") == [m30((VEICULO_LIVINA, ESC, 2), (VEICULO_LIVINA, GUIA_ADM_STD, 1))]
 
 
 # --- revisões finais dos branches: reproduções ------------------------------------------------------------------
@@ -350,7 +416,7 @@ def test_sim_na_m34_com_uma_opcao_escolhe(nova_conversa):
     conversa = nova_conversa({texto: interp(veiculos=[veic("Livina", "2013", pecas=["válvula adm std"])])})
     assert conversa.responder(texto)[1] == lista(
         "Não encontrei exatamente válvula adm std para o seu veículo. Estas são as opções mais próximas. "
-        "Alguma delas serve?", [ADM])
+        "Alguma delas serve?", [opcao(ADM)])
     assert conversa.responder("sim") == [m27(ADM)]
 
 

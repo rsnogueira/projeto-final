@@ -1,9 +1,10 @@
 """Estados da fase realizar_pedido, usados pela Conversa (chatbot_vendas.fluxo), que herda este mixin.
 
-Desenho: docs/superpowers/specs/2026-11-28-realizar-pedido-design.md. Depois da M10, as peças pedidas formam uma
-fila; cada uma passa por lista (M26 ou M34), escolha, quantidade (M27) e inclusão (M39). Com a fila vazia vem a
-M28; ao fechar, a validação sem preço (M30), o ajuste (M32) e a confirmação (M31), que grava o JSON do pedido.
-As respostas curtas (número, quantidade, sim/não, comandos de ajuste) são resolvidas aqui, sem LLM.
+Desenhos: docs/superpowers/specs/2026-11-28-realizar-pedido-design.md e 2026-12-06-preco-no-pedido-design.md.
+Depois da M10, as peças pedidas formam uma fila; cada uma passa por lista com o preço (M26 ou M34), escolha,
+quantidade (M27, ou M45 para conjunto) e inclusão (M39). Com a fila vazia vem a M28; ao fechar, a validação com os
+valores e o total (M30), o ajuste (M32) e a confirmação (M31), que grava o JSON do pedido. Opção sem preço confiável
+não entra (M44). As respostas curtas (número, quantidade, sim/não, comandos de ajuste) são resolvidas aqui, sem LLM.
 """
 
 import json
@@ -11,7 +12,15 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from chatbot_vendas.interpretacao import Interpretacao, PecaPedida
-from chatbot_vendas.mensagens import MENSAGENS, SEM_ESTOQUE, descrever_faltantes, formatar, lista_numerada
+from chatbot_vendas.mensagens import (
+    MENSAGENS,
+    SEM_ESTOQUE,
+    SEM_PRECO,
+    SEPARADOR_LISTA,
+    descrever_faltantes,
+    formatar,
+    lista_numerada,
+)
 from chatbot_vendas.conferencia import singularizar
 from chatbot_vendas.realizar_pedido.busca_pecas import Opcao, palavras, refinar, selecionar
 from chatbot_vendas.realizar_pedido.carrinho import (
@@ -22,6 +31,7 @@ from chatbot_vendas.realizar_pedido.carrinho import (
     interpretar_ajustes,
     interpretar_quantidade,
 )
+from chatbot_vendas.realizar_pedido.preco import PrecoVenda, descrever_quantidade, preco_da_opcao, reais
 from chatbot_vendas.texto import normalizar
 
 if TYPE_CHECKING:
@@ -141,12 +151,29 @@ class EtapasPedido:
     def _texto_opcoes(self) -> str:
         assert self._peca is not None
         cabecalho = formatar("M34" if self._aproximado else "M26", peca=self._peca.nome.lower())
-        return lista_numerada(cabecalho, [o.texto() + (SEM_ESTOQUE if o.disponivel() == 0 else "")
-                                          for o in self._opcoes])
+        return lista_numerada(cabecalho, [self._linha_da_opcao(o) for o in self._opcoes])
+
+    @staticmethod
+    def _linha_da_opcao(opcao: Opcao) -> str:
+        """"{peça} — {preço}" (ou " — preço indisponível"), e " — sem estoque" quando o disponível é 0."""
+        preco = preco_da_opcao(opcao)
+        linha = opcao.texto() + (SEPARADOR_LISTA + preco.texto_lista() if preco else SEM_PRECO)
+        return linha + (SEM_ESTOQUE if opcao.disponivel() == 0 else "")
 
     def _texto_m33(self) -> str:
         assert self._escolhida is not None
         return formatar("M33", peca_escolhida=self._escolhida.texto())
+
+    def _preco_escolhido(self) -> PrecoVenda:
+        """O preço da opção escolhida, já conferido na escolha (só chega aqui opção com preço confiável)."""
+        assert self._escolhida is not None
+        preco = preco_da_opcao(self._escolhida)
+        assert preco is not None
+        return preco
+
+    def _quantas(self, quantidade: int) -> str:
+        """Quantidade curta da M40 e da M42: "87" ou "87 conjuntos"."""
+        return descrever_quantidade(quantidade, self._preco_escolhido().embalagem, curta=True)
 
     def _escolher_opcao(self, opcao: Opcao, numero: int | None = None) -> list[str]:
         assert self._peca is not None and self._veiculo is not None
@@ -155,12 +182,34 @@ class EtapasPedido:
                                                      f"{self._veiculo['descricao']}; escolha do usuário: {numero} "
                                                      f"({opcao.numero})")
         self._escolhida = opcao
+        preco = preco_da_opcao(opcao)
+        if preco is None:  # regra do usuário (2026-12-06): sem preço confiável, informa e não entra
+            return self._sem_preco()
         if self._disponivel_efetivo(opcao) == 0:  # regra P21: sem estoque, informa e não entra (sem pedir quantidade)
             return self._sem_estoque()
         quantidade = interpretar_quantidade(self._peca.quantidade) if self._peca.quantidade else None
         if quantidade is not None and 1 <= quantidade <= QUANTIDADE_MAXIMA:
             return self._conferir_estoque(quantidade)
-        return self._perguntar(formatar("M27", peca_escolhida=opcao.texto()), "QUANTIDADE")
+        if preco.conjunto:
+            pergunta = formatar("M45", peca_escolhida=opcao.texto(), pecas_por_conjunto=str(preco.embalagem),
+                                preco=reais(preco.valor))
+        else:
+            pergunta = formatar("M27", peca_escolhida=opcao.texto(), preco=reais(preco.valor))
+        return self._perguntar(pergunta, "QUANTIDADE")
+
+    def _sem_preco(self) -> list[str]:
+        """M44: a opção escolhida não tem preço confiável e não entra no pedido; segue a fila."""
+        opcao, peca = self._escolhida, self._peca
+        assert opcao is not None and peca is not None
+        valores = "; ".join(f"código {p.get('codigo_produto')}: PrecoProduto "
+                            f"{(p.get('preco') or {}).get('original')!r}, QtdEmbalagem "
+                            f"{(p.get('qtd_embalagem') or {}).get('original')!r}" for p in opcao.produtos)
+        self.pendencias.adicionar("REVISÃO", f"preço não confirmado para {opcao.texto()} ({valores}): "
+                                             f"a peça não entrou no pedido")
+        self.pendencias.adicionar("INFORMATIVA", f"{peca.nome.lower()}: sem preço confirmado ({opcao.numero}); "
+                                                 f"não entrou no pedido")
+        self._peca, self._escolhida, self._opcoes, self._oferta = None, None, [], None
+        return [formatar("M44", peca_escolhida=opcao.texto()), *self._proxima_peca()]
 
     # --- estoque (PRODUTO.QtdProduto, a quantidade disponível) ------------------------------------------------------
 
@@ -185,8 +234,8 @@ class EtapasPedido:
         if disponivel == 0:
             return self._sem_estoque()
         self._oferta = (quantidade, disponivel)
-        return self._perguntar(formatar("M40", disponivel=str(disponivel), peca_escolhida=self._escolhida.texto()),
-                               "ACEITA_DISPONIVEL")
+        return self._perguntar(formatar("M40", disponivel=self._quantas(disponivel),
+                                        peca_escolhida=self._escolhida.texto()), "ACEITA_DISPONIVEL")
 
     def _responder_oferta(self, aceitou: bool, quantidade: int | None = None) -> list[str]:
         assert self._peca is not None and self._escolhida is not None and self._oferta is not None
@@ -218,10 +267,14 @@ class EtapasPedido:
         codigo = opcao.codigo_estoque()
         produto = next(p for p in opcao.produtos if p["codigo_produto"] == codigo)
         estoque = {"codigo_produto": codigo, "quantidade_disponivel": produto.get("quantidade_disponivel")}
-        self._carrinho.adicionar(ItemPedido(veiculo=dict(veiculo), peca_solicitada=peca.nome, opcao=opcao,
-                                            quantidade=quantidade, alertas=alertas, estoque=estoque))
+        preco = self._preco_escolhido()
+        item = ItemPedido(veiculo=dict(veiculo), peca_solicitada=peca.nome, opcao=opcao, quantidade=quantidade,
+                          preco=preco, alertas=alertas, estoque=estoque)
+        self._carrinho.adicionar(item)
         self._peca, self._escolhida, self._opcoes, self._oferta = None, None, [], None
-        return [formatar("M39", peca_escolhida=opcao.texto(), quantidade=str(quantidade)), *self._proxima_peca()]
+        return [formatar("M39", peca_escolhida=opcao.texto(),
+                         quantidade_do_item=descrever_quantidade(quantidade, preco.embalagem),
+                         preco=preco.texto_inclusao(), total=reais(item.total)), *self._proxima_peca()]
 
     def _descartar_peca(self, motivo: str) -> list[str]:
         assert self._peca is not None
@@ -360,7 +413,8 @@ class EtapasPedido:
         return [MENSAGENS["M36"]]
 
     def _validar(self) -> list[str]:
-        return self._perguntar(formatar("M30", itens="\n".join(self._carrinho.linhas())), "VALIDACAO")
+        return self._perguntar(formatar("M30", itens="\n".join(self._carrinho.linhas()),
+                                        total=reais(self._carrinho.total())), "VALIDACAO")
 
     def _ajustar(self, ajustes: list[tuple[str, int, int | None]]) -> list[str]:
         itens = self._carrinho.itens
@@ -378,8 +432,11 @@ class EtapasPedido:
                 continue
             total = sum(q for i, q in resultado.items() if self._mesma_opcao(itens[i - 1].opcao, item.opcao))
             if total > item.opcao.disponivel():
-                return [formatar("M42", quantidade=str(quantidade), peca_escolhida=item.opcao.texto(),
-                                 n=str(numero), quantidade_anterior=str(item.quantidade)), *self._validar()]
+                embalagem = item.preco.embalagem
+                return [formatar("M42", quantidade=descrever_quantidade(quantidade, embalagem, curta=True),
+                                 peca_escolhida=item.opcao.texto(), n=str(numero),
+                                 quantidade_anterior=descrever_quantidade(item.quantidade, embalagem, curta=True)),
+                        *self._validar()]
         if not self._carrinho.aplicar(ajustes):
             return self._invalida()
         if self._carrinho.vazio:

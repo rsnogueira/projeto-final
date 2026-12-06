@@ -1,7 +1,7 @@
 """Respostas às listas (M8, M9, M18), tentativas inválidas, M20/M24, reaproveitamento e mais de um veículo."""
 
 import pytest
-from apoio_chatbot import conferir_revisao_no_txt, interp, perg, veic
+from apoio_chatbot import conferir_revisao_no_txt, interp, opcao, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.mensagens import MENSAGENS as M
@@ -31,8 +31,8 @@ def opcoes(peca: str, itens: list[str]) -> str:
 
 
 M10_LIVINA = "Veículo encontrado com sucesso: NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX."
-M26_LIVINA_VALVULAS = opcoes("válvula", ["VALVULA ADM NISSAN TIDA 18 16V (54.484.0071)",
-                                         "VALVULA ESC NISSAN TIDA 18 16V (54.485.0071)"])
+M26_LIVINA_VALVULAS = opcoes("válvula", [opcao("VALVULA ADM NISSAN TIDA 18 16V (54.484.0071)"),
+                                         opcao("VALVULA ESC NISSAN TIDA 18 16V (54.485.0071)")])
 M6_ANO = "Poderia, por favor, me informar o ano de fabricação?"
 
 ROTEIRO = {

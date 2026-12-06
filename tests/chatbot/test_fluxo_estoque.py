@@ -7,7 +7,8 @@ Sentra 2016: todas as bronzinas com 0.
 import json
 
 import pytest
-from apoio_chatbot import interp, veic
+from apoio_chatbot import em_conjuntos, interp, m27, m39, opcao, veic
+from apoio_chatbot import m30 as m30_itens
 
 from chatbot_vendas.interpretacao import PecaPedida
 from chatbot_vendas.mensagens import MENSAGENS as M
@@ -18,32 +19,28 @@ LIVINA = "válvula do Livina 2013"
 ROTEIRO = {LIVINA: interp(veiculos=[veic("Livina", "2013", pecas=["válvula"])]), "oi": interp("saudacao")}
 M10_LIVINA = "Veículo encontrado com sucesso: NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX."
 VEICULO_LIVINA = "NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX"
-ADM = "VALVULA ADM NISSAN TIDA 18 16V (54.484.0071)"
-ESC = "VALVULA ESC NISSAN TIDA 18 16V (54.485.0071)"
+ADM = "VALVULA ADM NISSAN TIDA 18 16V (54.484.0071)"  # conjunto de 8
+ESC = "VALVULA ESC NISSAN TIDA 18 16V (54.485.0071)"  # conjunto de 8; 87 conjuntos em estoque
 M26_VALVULAS = "\n".join(["Encontrei estas opções de válvula para o seu veículo. Qual delas você deseja?",
-                          f"1. {ADM}", f"2. {ESC}"])
+                          f"1. {opcao(ADM)}", f"2. {opcao(ESC)}"])
 M28 = M["M28"]
 
 
-def m27(peca: str) -> str:
-    return f"Qual a quantidade de {peca}?"
-
-
-def m39(peca: str, quantidade: int) -> str:
-    return f"Incluído no pedido: {peca}, quantidade {quantidade}."
-
-
 def m40(disponivel: int, peca: str) -> str:
-    return f"Temos {disponivel} de {peca} em estoque. Deseja essa quantidade?"
+    return f"Temos {em_conjuntos(disponivel, peca)} de {peca} em estoque. Deseja essa quantidade?"
 
 
 def m41(peca: str) -> str:
     return f"Não temos {peca} em estoque. A peça não entrou no pedido."
 
 
+def m42(quantidade: int, peca: str, anterior: int) -> str:
+    return (f"Não temos estoque para {em_conjuntos(quantidade, peca)} de {peca}. "
+            f"O item 1 continua com {em_conjuntos(anterior, peca)}.")
+
+
 def m30(*itens: tuple[str, int]) -> str:
-    linhas = [f"Item {n}, {VEICULO_LIVINA}, {peca}, quantidade {q}" for n, (peca, q) in enumerate(itens, start=1)]
-    return "\n".join(["Confira o seu pedido:", *linhas, "Confirma o pedido?"])
+    return m30_itens(*((VEICULO_LIVINA, peca, q) for peca, q in itens))
 
 
 def _pendencias(conversa) -> list[str]:
@@ -105,8 +102,7 @@ def test_ajuste_acima_do_disponivel(nova_conversa):
     conversa.responder("2")
     assert conversa.responder("não") == [m30((ESC, 2))]
     assert conversa.responder("não") == [M["M32"]]
-    assert conversa.responder("item 1: 100") == [
-        f"Não temos estoque para 100 de {ESC}. O item 1 continua com 2.", m30((ESC, 2))]
+    assert conversa.responder("item 1: 100") == [m42(100, ESC, 2), m30((ESC, 2))]
     assert conversa.responder("item 1: 87") == [m30((ESC, 87))]
 
 
@@ -116,8 +112,9 @@ def test_opcao_sem_estoque_marcada_e_escolhida(nova_conversa):
     guia_zerada = "GUIA DE VALVULA ADM TIIDA 1.8 16V +0,20 (11.2594.207)"
     assert conversa.responder(texto)[1] == "\n".join([
         "Encontrei estas opções de guia de válvula para o seu veículo. Qual delas você deseja?",
-        f"1. {guia_zerada} — sem estoque", "2. GUIA DE VALVULA ADM TIIDA 1.8 16V STD (11.2594.007)",
-        "3. GUIA DE VALVULA ESC TIIDA 1.8 16V +0,20 (11.2595.207)", "4. GUIA DE VALVULA ESC TIIDA 1.8 16V STD (11.2595.007)"])
+        f"1. {opcao(guia_zerada, sem_estoque=True)}", f"2. {opcao('GUIA DE VALVULA ADM TIIDA 1.8 16V STD (11.2594.007)')}",
+        f"3. {opcao('GUIA DE VALVULA ESC TIIDA 1.8 16V +0,20 (11.2595.207)')}",
+        f"4. {opcao('GUIA DE VALVULA ESC TIIDA 1.8 16V STD (11.2595.007)')}"])
     assert conversa.responder("1") == [m41(guia_zerada), M28]
     assert "[INFORMATIVA] guia de válvula: sem estoque (11.2594.207); não entrou no pedido" in _pendencias(conversa)
 
@@ -166,8 +163,7 @@ def _duas_linhas_esc(nova_conversa, primeira: int, segunda: int):
 
 def test_ajuste_confere_o_pedido_como_vai_ficar(nova_conversa):
     conversa = _duas_linhas_esc(nova_conversa, 2, 2)
-    assert conversa.responder("item 1: 80 e item 2: 80") == [
-        f"Não temos estoque para 80 de {ESC}. O item 1 continua com 2.", m30((ESC, 2), (ESC, 2))]
+    assert conversa.responder("item 1: 80 e item 2: 80") == [m42(80, ESC, 2), m30((ESC, 2), (ESC, 2))]
 
 
 def test_ajuste_que_tira_um_item_libera_o_estoque_para_outro(nova_conversa):
