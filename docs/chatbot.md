@@ -5,8 +5,8 @@ Conversa do requisito preliminar, das boas-vindas até "Veículo encontrado com 
 - `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
 
 - O chatbot consulta a API v1 por HTTP. Ele nunca abre o SQLite.
-- O Gemini só interpreta as mensagens. As respostas saem do catálogo M1 a M42, montadas pelo código com valores da API.
-- O pedido não mostra preço: o orçamento é da fase seguinte, `preparar_orcamento`. O estoque é conferido pela `QtdProduto` (quantidade disponível), exposta pela API como `quantidade_disponivel`.
+- O Gemini só interpreta as mensagens. As respostas saem do catálogo M1 a M45, montadas pelo código com valores da API.
+- O pedido mostra o preço em reais: unitário quando `QtdEmbalagem` = 1, do conjunto quando é maior. Também mostra o total de cada item e o do pedido (ver "Preço"). O estoque é conferido pela `QtdProduto` (quantidade disponível), exposta pela API como `quantidade_disponivel`. Descontos, frete e o restante do orçamento são da fase seguinte, `preparar_orcamento`.
 
 ## Como rodar
 
@@ -89,17 +89,25 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
   Os pares "número" × "`#NAC_`número" aparecem como uma linha.
 - **Estados** (`realizar_pedido/etapas.py`):
   1. escolha da peça (M26/M34);
-  2. quantidade (M27; inválida, M33);
+  2. quantidade (M27 por unidade, M45 por conjunto; inválida, M33);
   3. inclusão (M39);
   4. mais peças (M28);
-  5. validação sem preço (M30);
+  5. validação com os valores e o total do pedido (M30);
   6. ajuste (M32: "tirar o 2", "item 1: 4");
   7. confirmação (M31).
 
   Número, quantidade, "sim"/"não" e os comandos de ajuste são entendidos pelo código.
 - **Outro veículo** volta à identificação e mantém o pedido. Uma peça nova sem veículo ("e o pistão?") usa o mesmo veículo.
 - **Peças sem preço:** a API não as mostra na busca por veículo (nunca estiveram no estoque); o alerta `PRODUTOS_SEM_PRECO_OCULTOS` vira `[INFORMATIVA]` no TXT, com os códigos. Hoje nenhuma bronzina tem preço, então "bronzina" recebe a M29.
-- **Estoque** (`PRODUTO.QtdProduto`, exposta pela API como `quantidade_disponivel`):
+- **Preço** (regra do usuário de 2026-12-06; desenho em `docs/superpowers/specs/2026-12-06-preco-no-pedido-design.md`):
+  - o `PrecoProduto` está em reais. Com `QtdEmbalagem` = 1, o produto é vendido por unidade e o preço é unitário; com `QtdEmbalagem` > 1, é vendido em conjunto indivisível de `QtdEmbalagem` peças e o preço é do conjunto;
+  - a quantidade pedida e o estoque contam unidades de venda: "2" de um conjunto de 4 são 2 conjuntos (8 peças);
+  - na lista: `GUIA … (11.785.080) — R$ 9,12 o conjunto de 24 peças` ou `EIXO … — R$ 449,61 a unidade`;
+  - na escolha: M27 (`Preço unitário: R$ 449,61.`) ou M45 (`Cada conjunto tem 24 peças e custa R$ 9,12.`);
+  - na inclusão (M39) e em cada linha da M30: a quantidade, o valor e o total do item; a M30 termina com `Total do pedido: R$ …`;
+  - os totais são calculados em `Decimal` (preço × quantidade; soma dos itens), e os centavos são só da exibição;
+  - opção sem preço confiável (preço não numérico, zerado ou negativo, par com preços ou embalagens diferentes, `QtdEmbalagem` ausente ou menor que 1): ` — preço indisponível` na lista; escolhida, M44, e a peça não entra (`[REVISÃO]` com os valores da base).
+- **Estoque** (`PRODUTO.QtdProduto`, exposta pela API como `quantidade_disponivel`; conta conjuntos quando `QtdEmbalagem` > 1):
   - na lista, a opção sem estoque aparece com "— sem estoque"; escolhida, responde a M41, e a peça não entra;
   - quantidade acima do disponível: a M40 oferece o disponível ("sim" inclui; "não" tira a peça);
   - o disponível desconta o que já está no pedido da mesma opção; num par `#NAC_`, vale o maior dos dois códigos, sem somar;
@@ -107,8 +115,11 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
 - **Pedido confirmado:** `saidas/chat/ddmmaaaa_chat_{#}_pedido_{k}.json`, em UTF-8, sem nome nem telefone. Contém, para cada item:
   - o veículo, com as aplicações da API (com evidência), os alertas do veículo e a origem de cada campo;
   - os produtos da API, inteiros e com evidência;
-  - a quantidade;
+  - a quantidade, em unidades de venda;
+  - o `preco`: a moeda (`BRL`), a unidade de venda (`unidade` ou `conjunto`), as peças por unidade de venda, o valor, o total do item, o código e as evidências de `PrecoProduto` e `QtdEmbalagem`;
   - os alertas (`PRECO_AUSENTE`, `POSSIVEL_PRODUTO_DUPLICADO`).
+
+  O pedido traz também a `moeda` e o `total_pedido`. Os valores ficam em texto decimal exato, para que os totais possam ser recalculados.
 
 ## Variáveis de ambiente e arquivo `.env`
 
@@ -160,7 +171,7 @@ $env:CHATBOT_TESTE_LLM_REAL = "1"     # e, sem .env: $env:GEMINI_API_KEY = Read-
 **Injeção de prompt**
 - A LLM não tem ferramentas: não chama a API nem acessa nada.
 - Ela só devolve um JSON, validado pelo modelo Pydantic `Interpretacao`.
-- Toda resposta ao usuário sai do catálogo M1 a M42, montada pelo código com valores da API.
+- Toda resposta ao usuário sai do catálogo M1 a M45, montada pelo código com valores da API.
 - Valor extraído que não aparece no texto do usuário é descartado (`conferencia.py`).
 - Um valor extraído só entra numa resposta como **trecho literal do texto do usuário** (até 60 caracteres), nunca como a string devolvida pela LLM. Assim, símbolos, homóglifos ou caracteres de controle gerados pela LLM não chegam ao usuário. Tudo o que o chatbot envia passa ainda por uma limpeza final (`limpar_saida`).
 - Uma tentativa de injeção só consegue confundir a interpretação: a pessoa recebe, no máximo, o próprio texto de volta, e nenhum dado inventado chega à resposta.
@@ -203,7 +214,8 @@ $env:CHATBOT_TESTE_LLM_REAL = "1"     # e, sem .env: $env:GEMINI_API_KEY = Read-
 |---|---|
 | `fluxo.py` | Máquina de estados `Conversa`: identificação, triagem, perguntas aceitáveis, coleta, busca, listas, tentativas e pendências. |
 | `realizar_pedido/busca_pecas.py` | Seleção das peças do veículo (tipo, detalhe, exato) e pares `#NAC_`. |
-| `realizar_pedido/carrinho.py` | Itens do pedido, quantidade, comandos de ajuste, linhas da M30 e JSON do pedido. |
+| `realizar_pedido/carrinho.py` | Itens do pedido, quantidade, comandos de ajuste, linhas da M30 (com valores e total) e JSON do pedido. |
+| `realizar_pedido/preco.py` | Preço da opção (unidade ou conjunto, pela `QtdEmbalagem`), texto em reais e quantidades em conjuntos. |
 | `realizar_pedido/etapas.py` | Estados do pedido (mixin `EtapasPedido` da `Conversa`). |
 | `interpretacao.py` | Esquema `Interpretacao` (Pydantic), `PROMPT_SISTEMA` e `InterpretadorGemini` (google-genai). |
 | `conferencia.py` | Conferência do que a LLM extraiu contra o texto do usuário; ano; mascaramento de dados pessoais antes da LLM. |
@@ -212,7 +224,7 @@ $env:CHATBOT_TESTE_LLM_REAL = "1"     # e, sem .env: $env:GEMINI_API_KEY = Read-
 | `compatibilidade.py` | Regra de compatibilidade de motor (cilindrada, válvulas, código, cilindros, comando). |
 | `selecao.py` | Regra P17 de correspondência de modelo. |
 | `api.py` | Cliente da API v1 (GET e o POST de peças) com transporte injetável (`urllib` ou `TestClient`). |
-| `mensagens.py` | Catálogo M1 a M42 (igual ao da skill) e montagem dos textos. |
+| `mensagens.py` | Catálogo M1 a M45 (igual ao da skill) e montagem dos textos. |
 | `pendencias.py`, `registro.py` | Pendências e TXT da sessão. |
 | `config.py`, `erros.py`, `texto.py` | Configuração, erros e normalização. |
 | `partida.py` | Preparação comum ao terminal e à web: chave, API no ar e fábrica de conversas. |
