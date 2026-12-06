@@ -44,12 +44,14 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
 - **Encerramento** (grava o TXT e mostra a M43):
   - botão "Encerrar conversa", no topo;
   - digitar "sair";
-  - fechar a aba, ou deixá-la inativa por 30 minutos.
+  - fechar ou recarregar a aba (na hora);
+  - deixar a aba inativa por 30 minutos;
+  - parar o servidor (Ctrl+C): as conversas ainda abertas gravam o TXT com as pendências.
 
   Depois disso, a caixa e os botões ficam desativados; para outra conversa, recarregue a página.
 - **Segurança e privacidade:**
   - a página escuta só em `127.0.0.1`, sem link público (`share=False`) e sem senha (P20);
-  - as mensagens aparecem como texto literal, sem Markdown nem HTML;
+  - as mensagens aparecem como texto literal: o HTML é escapado e o Markdown fica desligado;
   - a telemetria do Gradio está desligada, e a página usa as fontes do sistema;
   - a página não mostra o caminho do TXT ao cliente.
 - **Porta:** 7860, ou a da variável `CHATBOT_WEB_PORTA`.
