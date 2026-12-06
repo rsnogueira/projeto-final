@@ -55,31 +55,3 @@ def conferir_revisao_no_txt(transporte, caminho_txt: Path) -> None:
                 chave = json.dumps(ev["chave"], ensure_ascii=False)
                 assert any(alerta["codigo"] in linha and chave in linha for linha in secao), (
                     f"alerta de revisão ausente do TXT: {alerta['codigo']} {chave}")
-
-
-class EstoqueSimulado:
-    """Transporte que simula estoque (quantidade disponível 999) nas respostas de peças.
-
-    Para as conversas que testam o fluxo do pedido, e não o estoque: na base real, as bronzinas usadas nesses
-    cenários estão todas com QtdProduto 0. O estoque real é testado em test_fluxo_estoque.py."""
-
-    QUANTIDADE = 999
-
-    def __init__(self, base) -> None:
-        self.base = base
-
-    @property
-    def chamadas(self):
-        return self.base.chamadas
-
-    @property
-    def respostas(self):
-        return self.base.respostas
-
-    def __call__(self, caminho, parametros, corpo=None):
-        status, resposta = self.base(caminho, parametros, corpo)
-        if caminho == "/v1/veiculos/pecas" and isinstance(resposta, dict):
-            for produto in resposta.get("dados") or []:
-                campo = produto.get("quantidade_disponivel") or {}
-                produto["quantidade_disponivel"] = {**campo, "original": self.QUANTIDADE, "normalizado": self.QUANTIDADE}
-        return status, resposta

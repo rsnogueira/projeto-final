@@ -1,20 +1,13 @@
 """Respostas às listas (M8, M9, M18), tentativas inválidas, M20/M24, reaproveitamento e mais de um veículo."""
 
 import pytest
-from apoio_chatbot import EstoqueSimulado, conferir_revisao_no_txt, interp, perg, veic
+from apoio_chatbot import conferir_revisao_no_txt, interp, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.mensagens import MENSAGENS as M
 
 pytestmark = pytest.mark.base_real
 
-
-@pytest.fixture
-def transporte_api(transporte_api_precificado):
-    """Conversas do fluxo do pedido, não do estoque nem da regra de preço: as bronzinas da base real não têm preço
-    (ficam fora da busca) nem estoque. Usam a cópia precificada da base e estoque simulado (999); o estoque real e a
-    regra de preço são testados em test_fluxo_estoque.py e nos testes da API."""
-    return EstoqueSimulado(transporte_api_precificado)
 
 FRONTIER = "bronzina do Frontier 2008"
 LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"
@@ -37,12 +30,9 @@ def opcoes(peca: str, itens: list[str]) -> str:
                       *(f"{i}. {item}" for i, item in enumerate(itens, start=1))])
 
 
-M26_SENTRA_BRONZINA = opcoes("bronzina", [
-    "BRONZINA BIELA NISSAN 1.8 16V / 2.0 16V MR18DE +0,25 (55.386.107)",
-    "BRONZINA BIELA NISSAN 1.8 16V / 2.0 16V MR18DE STD (55.386.007)",
-    "BRONZINA MANCAL NISSAN 1.8 16V/2.0 16V +0,25 (55.456.107)",
-    "BRONZINA MANCAL NISSAN 1.8 16V/2.0 16V +0,50 (55.456.207)",
-    "BRONZINA MANCAL NISSAN 1.8 16V/2.0 16V STD (55.456.007)"])
+M10_LIVINA = "Veículo encontrado com sucesso: NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX."
+M26_LIVINA_VALVULAS = opcoes("válvula", ["VALVULA ADM NISSAN TIDA 18 16V (54.484.0071)",
+                                         "VALVULA ESC NISSAN TIDA 18 16V (54.485.0071)"])
 M6_ANO = "Poderia, por favor, me informar o ano de fabricação?"
 
 ROTEIRO = {
@@ -70,9 +60,8 @@ def test_escolha_por_numero(nova_conversa, transporte_api):
     chamadas_llm = len(conversa.interpretador_falso.chamadas)
     assert conversa.responder("6") == [
         "Veículo encontrado com sucesso: NISSAN FRONTIER, 2008, motor YD25ETI 2.5 16V L4 DOHC, DIESEL.",
-        opcoes("bronzina", ["BRONZINA MANCAL NISSAN 2.5 16V YD25D +0,25 (55.455.107)",
-                            "BRONZINA MANCAL NISSAN 2.5 16V YD25D +0,50 (55.455.207)",
-                            "BRONZINA MANCAL NISSAN 2.5 16V YD25D STD (55.455.007)"])]
+        # as bronzinas não têm preço e ficam fora da busca (regra de 2026-12-06)
+        *nao_encontrada("bronzina", "NISSAN FRONTIER, 2008, motor YD25ETI 2.5 16V L4 DOHC, DIESEL")]
     assert len(conversa.interpretador_falso.chamadas) == chamadas_llm
     pendencias = _pendencias(conversa)
     assert any(p.startswith("[AMBIGUIDADE]") and "escolha do usuário: 6" in p for p in pendencias)
@@ -162,17 +151,17 @@ def test_modelo_novo_pede_ano(nova_conversa):
     assert conversa.responder(texto) == [M6_ANO]
 
 
-DOIS = "bronzina para o March 2015 e para o Sentra 2016"
-ROTEIRO_DOIS = {DOIS: interp(veiculos=[veic("March", "2015", pecas=["bronzina"]), veic("Sentra", "2016", pecas=["bronzina"])])}
-M18_DOIS = "Recebi pedidos para mais de um veículo. Por qual deles começamos?\n1. MARCH, 2015\n2. SENTRA, 2016"
-M10_SENTRA_BRONZINA = [M10_SENTRA, M26_SENTRA_BRONZINA]
+DOIS = "válvula para o March 2015 e para o Livina 2013"
+ROTEIRO_DOIS = {DOIS: interp(veiculos=[veic("March", "2015", pecas=["válvula"]), veic("Livina", "2013", pecas=["válvula"])])}
+M18_DOIS = "Recebi pedidos para mais de um veículo. Por qual deles começamos?\n1. MARCH, 2015\n2. LIVINA, 2013"
+M10_LIVINA_VALVULAS = [M10_LIVINA, M26_LIVINA_VALVULAS]
 
 
 def test_dois_veiculos_m18_m19(nova_conversa):
     conversa = nova_conversa(_roteiro(**ROTEIRO_DOIS))
     assert conversa.responder(DOIS) == [M18_DOIS]
-    assert conversa.responder("2") == M10_SENTRA_BRONZINA
-    assert conversa.responder("nenhuma") == ["A peça bronzina não entrou no pedido.", M["M28"]]
+    assert conversa.responder("2") == M10_LIVINA_VALVULAS
+    assert conversa.responder("nenhuma") == ["A peça válvula não entrou no pedido.", M["M28"]]
     # a M19 vem quando o cliente encerra as peças do veículo atual
     assert conversa.responder("não") == ["Vamos agora ao próximo veículo: MARCH, 2015.", LISTA_MARCH_2015]
 
@@ -181,8 +170,8 @@ def test_m20_com_veiculo_pendente_m19(nova_conversa):
     conversa = nova_conversa(_roteiro(**ROTEIRO_DOIS))
     conversa.responder(DOIS)
     assert conversa.responder("1") == [LISTA_MARCH_2015]
-    assert conversa.responder("não sei") == [M["M20"], "Vamos agora ao próximo veículo: SENTRA, 2016.",
-                                             *M10_SENTRA_BRONZINA]
+    assert conversa.responder("não sei") == [M["M20"], "Vamos agora ao próximo veículo: LIVINA, 2013.",
+                                             *M10_LIVINA_VALVULAS]
 
 
 def test_m22_mantem_estado(nova_conversa):

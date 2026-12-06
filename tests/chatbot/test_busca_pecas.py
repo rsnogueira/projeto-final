@@ -90,35 +90,39 @@ def test_refinar_escolhe_pelas_palavras_da_resposta():
 # --- base real ----------------------------------------------------------------------------------------------------
 
 SENTRA = [34568, 34569, 34570]
+FRONTIER_SPRINT = [13760, 13761, 13762, 13763, 13764]
 FRONTIER_YD25ETI = [13823, 13824, 13979, 35368, 35369]
 LIVINA = [15568]
 KICKS = [15365, 15366, 15368, 15369, 15370, 15372, 15373, 31383, 31483, 32111, 34585, 34586]
 
 
 @pytest.fixture
-def pecas_de(transporte_api_precificado):
-    """A regra de seleção sobre as peças reais, inclusive as sem preço (cópia precificada da base)."""
-    return lambda codigos: ClienteApi(transporte_api_precificado).pecas(codigos)["dados"]
+def pecas_de(transporte_api):
+    return lambda codigos: ClienteApi(transporte_api).pecas(codigos)["dados"]
 
 
 @pytest.mark.base_real
 @pytest.mark.parametrize(("codigos", "peca", "numeros", "exato"), [
-    (SENTRA, "bronzina", ["55.386.107", "55.386.007", "55.456.107", "55.456.207", "55.456.007"], True),
-    (SENTRA, "bronzina biela std", ["55.386.007"], True),
-    (SENTRA, "bronzina de biela", ["55.386.107", "55.386.007"], True),
-    (FRONTIER_YD25ETI, "bronzina de biela", ["55.455.107", "55.455.207", "55.455.007"], False),
-    (FRONTIER_YD25ETI, "anéis", ["58.263.5071", "58.263.0071"], True),
-    (LIVINA, "pistão", ["58.257.5311", "58.257.9311", "58.257.0311"], False),
+    # só peças com preço chegam (regra de 2026-12-06): nenhuma bronzina nem anel de pistão do Livina
+    (SENTRA, "bronzina", [], False),
+    (FRONTIER_YD25ETI, "bronzina de biela", [], False),
     (LIVINA, "bronzina", [], False),
+    (LIVINA, "pistão", [], False),
+    (FRONTIER_SPRINT, "camisas", ["61.151.080", "61.151.280", "61.151.480", "61.151.680"], True),
+    (FRONTIER_SPRINT, "guias", ["11.785.980", "11.785.180", "11.785.280", "11.785.380", "11.785.580", "11.785.080"], True),
+    (FRONTIER_SPRINT, "válvula de escape", ["54.217.0801", "54.218.0801"], False),
     (LIVINA, "válvula", ["54.484.0071", "54.485.0071"], True),
+    (LIVINA, "válvula adm std", ["54.484.0071"], False),
     (LIVINA, "guia de válvula", ["11.2594.207", "11.2594.007", "11.2595.207", "11.2595.007"], True),
-    (KICKS, "válvula", ["11.2501.907", "11.2501.007", "23.3819.007", "23.3818.007"], False),
+    (LIVINA, "guia de válvula esc std", ["11.2595.007"], True),
+    (KICKS, "válvula", ["11.2501.907", "11.2501.007"], False),
 ])
 def test_selecao_na_base_real(pecas_de, codigos, peca, numeros, exato):
     selecao = selecionar(peca, pecas_de(codigos))
     assert _numeros(selecao) == numeros
     assert selecao.exato is (exato if numeros else False)
-    assert all(isinstance(o, Opcao) and len(o.produtos) == 2 for o in selecao.opcoes)  # todos em pares #NAC_
+    # os #NAC_ não têm preço e não chegam: cada opção é um produto só
+    assert all(isinstance(o, Opcao) and len(o.produtos) == 1 for o in selecao.opcoes)
 
 
 def test_refinar_exige_que_todas_as_palavras_estejam_nas_opcoes():

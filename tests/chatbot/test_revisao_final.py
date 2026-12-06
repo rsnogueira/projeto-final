@@ -1,20 +1,13 @@
 """Reproduções da revisão final do branch (C1, I1, I3–I7), como cenários de conversa sobre a base real."""
 
 import pytest
-from apoio_chatbot import EstoqueSimulado, interp, perg, veic
+from apoio_chatbot import interp, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.mensagens import MENSAGENS as M
 
 pytestmark = pytest.mark.base_real
 
-
-@pytest.fixture
-def transporte_api(transporte_api_precificado):
-    """Conversas do fluxo do pedido, não do estoque nem da regra de preço: as bronzinas da base real não têm preço
-    (ficam fora da busca) nem estoque. Usam a cópia precificada da base e estoque simulado (999); o estoque real e a
-    regra de preço são testados em test_fluxo_estoque.py e nos testes da API."""
-    return EstoqueSimulado(transporte_api_precificado)
 
 FRONTIER = "bronzina do Frontier 2008"
 LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"
@@ -23,9 +16,9 @@ LISTA_FRONTIER_2008 = ("O motor do seu veículo é um destes da lista?\n"
 LISTA_MARCH_2015 = ("O motor do seu veículo é um destes da lista?\n1. D4D HI-POWER 1.0 16V L4 SOHC\n2. D4D 1.0 L 16V DOHC L4\n"
                     "3. HR10 1.0 12V L3 DOHC\n4. HR16DE - 1.6L 16V DOHC L4\n5. HR16 - 1.6L 16V DOHC L4")
 M10_MARCH_HR16 = "Veículo encontrado com sucesso: NISSAN MARCH, 2015, motor HR16 - 1.6L 16V DOHC L4, FLEX."
-M26_MARCH_HR16 = ("Encontrei estas opções de bronzina para o seu veículo. Qual delas você deseja?\n"
-                  "1. BRONZINA BIELA NISSAN 1.6 16V HR16DE +0,50 (55.387.207)\n"
-                  "2. BRONZINA BIELA NISSAN 1.6 16V HR16DE STD (55.387.007)")
+M26_MARCH_HR16 = ("Encontrei estas opções de válvula para o seu veículo. Qual delas você deseja?\n"
+                  "1. VALVULA ADM NISSAN MARCH 1.6 16V (54.540.0071)\n"
+                  "2. VALVULA ESC NISSAN MARCH 1.6 16V (54.541.0071)")
 DOIS = "bronzina do March 2015 e do Kicks 2018"
 ROTEIRO_DOIS = {DOIS: interp(veiculos=[veic("March", "2015", pecas=["bronzina"]), veic("Kicks", "2018", pecas=["bronzina"])])}
 M18_DOIS = "Recebi pedidos para mais de um veículo. Por qual deles começamos?\n1. MARCH, 2015\n2. KICKS, 2018"
@@ -57,8 +50,8 @@ def test_c1_nome_da_pergunta_vem_do_texto_do_usuario(nova_conversa):
 
 
 def test_c1_peca_vem_do_texto_do_usuario(nova_conversa):
-    texto = "bronzina do March 2015 HR16"
-    sujeira = "bronzina\r\x1b[@\x07\x08  ✅ ᴀᴄᴇꜱꜱᴇ"
+    texto = "válvula do March 2015 HR16"
+    sujeira = "válvula\r\x1b[@\x07\x08  ✅ ᴀᴄᴇꜱꜱᴇ"
     conversa = nova_conversa({texto: interp(veiculos=[veic("March", "2015", "HR16", pecas=[sujeira])])})
     assert conversa.responder(texto) == [M10_MARCH_HR16, M26_MARCH_HR16]
     conteudo = conversa.encerrar().read_text(encoding="utf-8-sig")
@@ -104,14 +97,14 @@ def test_i4_falha_na_escolha_do_veiculo_nao_perde_o_veiculo(nova_conversa, trans
 
 
 def test_i4_falha_no_segundo_veiculo_desfaz_a_rodada(nova_conversa, transporte_api):
-    texto = "bronzina do March 2015 HR16 e do Kicks 2018"
+    texto = "válvula do March 2015 HR16 e do Kicks 2018"
     transporte = TransporteControlado(transporte_api)
-    conversa = nova_conversa({texto: interp(veiculos=[veic("March", "2015", "HR16", pecas=["bronzina"]),
-                                                       veic("Kicks", "2018", pecas=["bronzina"])])},
+    conversa = nova_conversa({texto: interp(veiculos=[veic("March", "2015", "HR16", pecas=["válvula"]),
+                                                       veic("Kicks", "2018", pecas=["válvula"])])},
                              transporte=transporte)
     conversa.responder(texto)
     assert conversa.responder("1") == [M10_MARCH_HR16, M26_MARCH_HR16]
-    assert conversa.responder("nenhuma") == ["A peça bronzina não entrou no pedido.", M["M28"]]
+    assert conversa.responder("nenhuma") == ["A peça válvula não entrou no pedido.", M["M28"]]
     # o Kicks é buscado quando o cliente encerra as peças do March: a falha ali desfaz a rodada inteira
     transporte.falhar_quando = lambda caminho, parametros: parametros.get("modelo") == "KICKS"
     assert conversa.responder("não") == [M["M22"]]
