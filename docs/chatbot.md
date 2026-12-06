@@ -27,6 +27,33 @@ A sessão termina com `sair`, Ctrl+Z seguido de Enter (fim da entrada) ou Ctrl+C
 
 Na partida, o chatbot confere a chave e chama `GET /v1/saude`. Se faltar a chave ou a API não responder, ele explica o que falta e termina com código 1, sem abrir sessão.
 
+## Interface web (Gradio)
+
+Além do terminal, o chatbot roda numa página web no estilo WhatsApp: o histórico em cima e, embaixo, a caixa "Digite uma mensagem" com o botão "Enviar" (Enter também envia).
+
+```powershell
+# terminal 1: a API
+.venv\Scripts\python.exe -m catalogo_pecas servidor
+
+# terminal 2: a página
+$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
+.venv\Scripts\python.exe -m chatbot_vendas.web      # abra http://127.0.0.1:7860
+```
+
+- **Uma conversa por aba**, com o seu próprio TXT em `saidas/chat/`. Duas abas ao mesmo tempo nunca gravam no mesmo arquivo.
+- **Encerramento** (grava o TXT e mostra a M43):
+  - botão "Encerrar conversa", no topo;
+  - digitar "sair";
+  - fechar a aba, ou deixá-la inativa por 30 minutos.
+
+  Depois disso, a caixa e os botões ficam desativados; para outra conversa, recarregue a página.
+- **Segurança e privacidade:**
+  - a página escuta só em `127.0.0.1`, sem link público (`share=False`) e sem senha (P20);
+  - as mensagens aparecem como texto literal, sem Markdown nem HTML;
+  - a telemetria do Gradio está desligada, e a página usa as fontes do sistema;
+  - a página não mostra o caminho do TXT ao cliente.
+- **Porta:** 7860, ou a da variável `CHATBOT_WEB_PORTA`.
+
 ## Falhas do Gemini
 
 - **Falhas passageiras são repetidas:** os códigos 408, 429, 500, 502, 503 e 504 (sobrecarga, cota momentânea) têm até 3 tentativas, com espera crescente de 1 a 8 s, e cada tentativa tem tempo limite de 20 s.
@@ -76,6 +103,7 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
 | `CHATBOT_MODELO` | não | `gemini-3.5-flash-lite` |
 | `CATALOGO_API_URL` | não | `http://127.0.0.1:8000` |
 | `CHATBOT_SAIDA` | não | `saidas/chat` (relativa à raiz do projeto) |
+| `CHATBOT_WEB_PORTA` | não | `7860` (só na página web) |
 
 A chave fica só na variável de ambiente da sessão do terminal. Ela nunca vai para arquivo, TXT ou mensagem de erro.
 
@@ -169,4 +197,6 @@ $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL =
 | `mensagens.py` | Catálogo M1 a M42 (igual ao da skill) e montagem dos textos. |
 | `pendencias.py`, `registro.py` | Pendências e TXT da sessão. |
 | `config.py`, `erros.py`, `texto.py` | Configuração, erros e normalização. |
+| `partida.py` | Preparação comum ao terminal e à web: chave, API no ar e fábrica de conversas. |
 | `__main__.py` | Laço do terminal. |
+| `web.py` | Página web (Gradio) no estilo WhatsApp: uma conversa por aba. |

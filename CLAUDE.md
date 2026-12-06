@@ -52,6 +52,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 - Peças sem preço (`PrecoProduto` nulo) não aparecem na busca por veículo, porque nunca estiveram no estoque (regra do usuário, 2026-12-06); a API as lista no alerta informativo `PRODUTOS_SEM_PRECO_OCULTOS`. Desenho em `docs/superpowers/specs/2026-12-06-pecas-sem-preco-design.md`.
 - Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada, em plano próprio. Onde guardar o cadastro se decide nesse plano: o banco é somente leitura e alterá-lo exige autorização explícita.
 - Estoque: validado pela `PRODUTO.QtdProduto`, a quantidade disponível (significado confirmado pelo usuário em 2026-12-01). Peça sem estoque é informada ao cliente e não entra no pedido; com estoque menor que o pedido, o chatbot oferece o disponível. A API expõe o valor como `quantidade_disponivel`. Desenho em `docs/superpowers/specs/2026-12-01-estoque-qtdproduto-design.md`.
+- Interface web: prova de conceito local com Gradio, além do terminal (`python -m chatbot_vendas.web`, só em `127.0.0.1:7860`, layout no estilo WhatsApp, uma conversa e um TXT por aba). Desenho em `docs/superpowers/specs/2026-12-06-interface-web-design.md`.
 
 ### v4 — fase `preparar_orcamento`
 - Preços e montagem do orçamento a partir do pedido confirmado.
@@ -61,7 +62,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 - Busca por sinônimos antes da v3.
 - Busca de peças no chatbot antes da v3.
 - Orçamento (preços e totais) no chatbot antes da v4.
-- Interface web do chatbot (sugestão anterior: Gradio).
+- Interface web exposta fora deste computador (exige autenticação: P20).
 - Qualquer fonte de dados além do SQLite. A FIPE, na v2, só apoia a identificação do veículo. Ela não é fonte de dados de peças, motores nem compatibilidade.
 
 ## Ambiente do projeto
@@ -88,10 +89,11 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 .venv\Scripts\python.exe -m catalogo_pecas auditoria      # relatório JSON e Excel em saidas/auditoria/
 .venv\Scripts\python.exe -m catalogo_pecas revisao <arquivo.xlsx>   # resumo da revisão manual
 .venv\Scripts\python.exe -m chatbot_vendas                # chatbot (API no ar e $env:GEMINI_API_KEY definida)
+.venv\Scripts\python.exe -m chatbot_vendas.web            # chatbot na web: http://127.0.0.1:7860 (API no ar e chave definida)
 .venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também CHATBOT_TESTE_LLM_REAL=1)
 ```
 
-Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `__main__` (terminal); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
+Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `partida` (preparação comum), `__main__` (terminal), `web` (página Gradio); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
 
 ## Processo de trabalho do agente
 
