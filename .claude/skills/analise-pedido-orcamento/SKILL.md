@@ -7,7 +7,7 @@ description: Procedimento do projeto para analisar pedidos de orçamento de peç
 
 Este é o procedimento do projeto para entender um pedido em linguagem natural ("Preciso de uma bronzina do Frontier 2008") e identificar o veículo e o motor com dados da API local. Ele tem dois usos:
 
-1. **Referência do chatbot** (`chatbot_vendas`: a v2 e a fase `realizar_pedido` da v3). Ao implementar, testar ou revisar o chatbot, o comportamento descrito aqui é o que o código deve produzir, mensagem por mensagem.
+1. **Referência do chatbot**, no terminal e na página web (Gradio), (`chatbot_vendas`: a v2 e a fase `realizar_pedido` da v3). Ao implementar, testar ou revisar o chatbot, o comportamento descrito aqui é o que o código deve produzir, mensagem por mensagem.
 2. **Uso direto no Claude Code.** Quando alguém fizer um pedido nesta sessão, siga o mesmo fluxo (ver "Uso direto").
 
 O `CLAUDE.md` do repositório prevalece sobre esta skill em caso de conflito.

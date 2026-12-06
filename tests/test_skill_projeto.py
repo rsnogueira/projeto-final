@@ -61,6 +61,8 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M40": "Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?",
     "M41": "Não temos {peça escolhida} em estoque. A peça não entrou no pedido.",
     "M42": "Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.",
+    # interface web (desenho de 2026-12-06)
+    "M43": "Conversa encerrada. Para começar outra, recarregue a página.",
 }
 
 

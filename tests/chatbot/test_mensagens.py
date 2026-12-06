@@ -10,7 +10,7 @@ REFERENCIA = (Path(__file__).resolve().parents[2] / ".claude" / "skills" / "anal
 
 
 def test_catalogo_igual_ao_da_skill():
-    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 43)]
+    assert list(MENSAGENS) == [f"M{i}" for i in range(1, 44)]
     texto = REFERENCIA.read_text(encoding="utf-8")
     # mensagem de várias linhas (M30): cada linha está na skill (a tabela não comporta quebra de linha)
     ausentes = {codigo: msg for codigo, msg in MENSAGENS.items()

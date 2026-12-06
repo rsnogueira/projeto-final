@@ -25,11 +25,16 @@ class Registro:
         data = self._agora().strftime("%d%m%Y")
         padrao = re.compile(rf"^{data}_chat_(\d+)\.txt$")
         usados = [int(m.group(1)) for p in self._pasta.iterdir() if (m := padrao.match(p.name))]
-        self.caminho = self._pasta / f"{data}_chat_{max(usados, default=0) + 1}.txt"
-        # UTF-8 com BOM: sem ele, o PowerShell 5.1 (Get-Content), o Excel e outros programas do Windows leem o
-        # arquivo como ANSI (cp1252) e mostram "OlÃ¡" no lugar de "Olá". O BOM é escrito uma vez, no início.
-        self._arquivo = self.caminho.open("x", encoding="utf-8-sig")
-        return self.caminho
+        numero = max(usados, default=0) + 1
+        while True:
+            self.caminho = self._pasta / f"{data}_chat_{numero}.txt"
+            try:
+                # UTF-8 com BOM: sem ele, o PowerShell 5.1 (Get-Content), o Excel e outros programas do Windows leem o
+                # arquivo como ANSI (cp1252) e mostram "OlÃ¡" no lugar de "Olá". O BOM é escrito uma vez, no início.
+                self._arquivo = self.caminho.open("x", encoding="utf-8-sig")
+                return self.caminho
+            except FileExistsError:  # outra sessão (outra aba da web) abriu este número depois da listagem
+                numero += 1
 
     def agora(self) -> datetime:
         """O relógio do registro (fixo nos testes), usado também no JSON do pedido."""

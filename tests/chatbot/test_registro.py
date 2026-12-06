@@ -67,3 +67,12 @@ def test_utf8_com_bom_para_os_programas_do_windows(tmp_path):
     bruto = caminho.read_bytes()
     assert bruto.startswith(b"\xef\xbb\xbf") and bruto.count(b"\xef\xbb\xbf") == 1
     assert caminho.read_text(encoding="utf-8-sig").startswith("[14:02:10] Chatbot: Olá! Peças de motor.\n")
+
+
+def test_numero_ocupado_entre_a_listagem_e_a_abertura_usa_o_proximo(tmp_path, monkeypatch):
+    """Duas abas da página web abrindo ao mesmo tempo: o número listado já foi criado pela outra. Nunca sobrescreve."""
+    (tmp_path / "20112026_chat_1.txt").write_text("anterior", encoding="utf-8")
+    registro = _registro(tmp_path)
+    monkeypatch.setattr(type(tmp_path), "iterdir", lambda self: iter([]))  # a listagem ainda não via o _1
+    assert registro.abrir().name == "20112026_chat_2.txt"
+    assert (tmp_path / "20112026_chat_1.txt").read_text(encoding="utf-8") == "anterior"

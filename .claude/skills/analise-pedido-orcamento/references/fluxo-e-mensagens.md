@@ -49,6 +49,7 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M39 | item incluído no pedido | `Incluído no pedido: {peça escolhida}, quantidade {quantidade}.` | fase realizar_pedido, texto proposto |
 | M40 | o disponível (QtdProduto) é maior que 0, mas não cobre a quantidade pedida | `Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?` | decisão do usuário (oferece o disponível), texto proposto |
 | M41 | a opção escolhida não tem estoque (QtdProduto 0) | `Não temos {peça escolhida} em estoque. A peça não entrou no pedido.` | regra P21 do usuário, texto proposto |
+| M43 | interface web: conversa encerrada (botão "Encerrar conversa", "sair" ou aba fechada) | `Conversa encerrada. Para começar outra, recarregue a página.` | interface web, texto proposto |
 | M42 | ajuste para uma quantidade acima do disponível | `Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.` | estoque, texto proposto |
 
 ## Entrada do usuário (segurança)

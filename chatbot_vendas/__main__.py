@@ -4,15 +4,11 @@ import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 
-from chatbot_vendas.api import ClienteApi, Transporte, transporte_urllib
-from chatbot_vendas.config import carregar_configuracao
+from chatbot_vendas.api import Transporte
 from chatbot_vendas.entrada import limpar_entrada
 from chatbot_vendas.erros import ConfiguracaoInvalida, FalhaTecnica
-from chatbot_vendas.fluxo import Conversa
-from chatbot_vendas.interpretacao import Interpretador, InterpretadorGemini
-from chatbot_vendas.registro import Registro
-
-COMANDO_API = r".venv\Scripts\python.exe -m catalogo_pecas servidor"
+from chatbot_vendas.interpretacao import Interpretador
+from chatbot_vendas.partida import COMANDO_API, preparar  # noqa: F401 (COMANDO_API: compatibilidade)
 
 
 def _reconfigurar_utf8() -> None:
@@ -31,18 +27,11 @@ def main(argv: Sequence[str] | None = None, *, entrada: Callable[[str], str] = i
          transporte: Transporte | None = None, interpretador: Interpretador | None = None) -> int:
     _reconfigurar_utf8()
     try:
-        config = carregar_configuracao(ambiente)
-    except ConfiguracaoInvalida as erro:
+        _config, fabrica = preparar(ambiente, transporte, interpretador)
+    except (ConfiguracaoInvalida, FalhaTecnica) as erro:
         saida(str(erro))
         return 1
-    api = ClienteApi(transporte or transporte_urllib(config.url_api))
-    try:
-        api.saude()
-    except FalhaTecnica:
-        saida(f"A API não respondeu em {config.url_api}. Suba-a com: {COMANDO_API}")
-        return 1
-    conversa = Conversa(interpretador or InterpretadorGemini(config.chave_llm, config.modelo), api,
-                        Registro(config.pasta_saida))
+    conversa = fabrica()
     try:
         for mensagem in conversa.iniciar():
             saida(f"Chatbot: {mensagem}")
