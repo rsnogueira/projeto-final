@@ -43,10 +43,10 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M25": "Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?",
     # fase realizar_pedido (v3), textos propostos no desenho de 2026-11-28
     "M26": "Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?",
-    "M27": "Qual a quantidade de {peça escolhida}?",
+    "M27": "Qual a quantidade de {peça escolhida}? Preço unitário: {preço}.",
     "M28": "Deseja mais alguma peça para esse veículo?",
     "M29": "Não encontramos {peça} para {dados do veículo}.",
-    "M30": "Confira o seu pedido:\n{itens}\nConfirma o pedido?",
+    "M30": "Confira o seu pedido:\n{itens}\nTotal do pedido: {total}\nConfirma o pedido?",
     "M31": "Pedido registrado com sucesso. Posso ajudar em algo mais?",
     "M32": 'Informe o item a remover ou a nova quantidade (ex.: "tirar o 2" ou "item 1: 4").',
     "M33": "A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peça escolhida}?",
@@ -56,14 +56,25 @@ MENSAGENS_FIXAS: dict[str, str] = {
     "M36": "Seu pedido está vazio. Posso ajudar em algo mais?",
     "M37": "A peça {peça} não entrou no pedido.",
     "M38": "O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?",
-    "M39": "Incluído no pedido: {peça escolhida}, quantidade {quantidade}.",
+    "M39": "Incluído no pedido: {peça escolhida}, {quantidade do item}, {preço}, total {total}.",
     # estoque pela QtdProduto (desenho de 2026-12-01)
     "M40": "Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?",
     "M41": "Não temos {peça escolhida} em estoque. A peça não entrou no pedido.",
     "M42": "Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.",
     # interface web (desenho de 2026-12-06)
     "M43": "Conversa encerrada. Para começar outra, recarregue a página.",
+    # preço no pedido (desenho de 2026-12-06)
+    "M44": "Não temos o preço de {peça escolhida} confirmado. A peça não entrou no pedido.",
+    "M45": "Quantos conjuntos de {peça escolhida} você deseja? Cada conjunto tem {peças por conjunto} peças e custa {preço}.",
 }
+
+
+def test_skill_sem_a_regra_antiga_de_sem_preco():
+    """Desde 2026-12-06 o pedido mostra o preço: a skill não pode mais mandar omiti-lo."""
+    textos = [(RAIZ_SKILL / "SKILL.md").read_text(encoding="utf-8"),
+              *(p.read_text(encoding="utf-8") for p in (RAIZ_SKILL / "references").glob("*.md"))]
+    for proibido in ("**Sem preço**", "Nada de preço aqui", "nenhum preço foi apresentado", "(não exibido)"):
+        assert not any(proibido in t for t in textos), f"regra antiga ainda na skill: {proibido!r}"
 
 
 def _frontmatter() -> dict[str, str]:

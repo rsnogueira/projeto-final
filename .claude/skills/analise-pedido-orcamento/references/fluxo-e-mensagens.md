@@ -33,11 +33,11 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M23 | ano com quantidade de algarismos diferente de 4 | `O ano de fabricação deve ter 4 algarismos, por exemplo 2008. Poderia, por favor, me informar o ano de fabricação?` | decisão do usuário, texto proposto |
 | M24 | coleta encerrada sem os dados obrigatórios ("não sei" ou 3 tentativas inválidas) | `Sem essa informação não consigo identificar o veículo. Posso ajudar em algo mais?` | proposta |
 | M25 | mensagem com mais de 500 caracteres | `Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?` | decisão do usuário, texto proposto |
-| M26 | opções da peça que casam com o pedido (lista numerada abaixo) | `Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?` | fase realizar_pedido, texto proposto |
-| M27 | peça escolhida sem quantidade | `Qual a quantidade de {peça escolhida}?` | fase realizar_pedido, texto proposto |
+| M26 | opções da peça que casam com o pedido (lista numerada abaixo, cada linha com o preço) | `Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?` | fase realizar_pedido, texto proposto |
+| M27 | peça escolhida sem quantidade, vendida por unidade (`QtdEmbalagem` = 1) | `Qual a quantidade de {peça escolhida}? Preço unitário: {preço}.` | decisão do usuário (preço, 2026-12-06), texto proposto |
 | M28 | fim das peças do veículo | `Deseja mais alguma peça para esse veículo?` | decisão do usuário |
 | M29 | nenhuma peça do tipo pedido para o veículo | `Não encontramos {peça} para {dados do veículo}.` | fase realizar_pedido, texto proposto |
-| M30 | validação do pedido: o cabeçalho, uma linha `Item {n}, {veículo}, {peça}, quantidade {quantidade}` por item e a pergunta | `Confira o seu pedido:` · `{itens}` · `Confirma o pedido?` (uma linha cada) | decisão do usuário (sem preço), texto proposto |
+| M30 | validação do pedido: o cabeçalho, uma linha por item (ver `{itens}`), o total do pedido e a pergunta | `Confira o seu pedido:` · `{itens}` · `Total do pedido: {total}` · `Confirma o pedido?` (uma linha cada) | decisão do usuário (preço e totais, 2026-12-06), texto proposto |
 | M31 | pedido confirmado | `Pedido registrado com sucesso. Posso ajudar em algo mais?` | fase realizar_pedido, texto proposto |
 | M32 | o cliente não confirmou o pedido | `Informe o item a remover ou a nova quantidade (ex.: "tirar o 2" ou "item 1: 4").` | decisão do usuário (ajustar), texto proposto |
 | M33 | quantidade inválida | `A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peça escolhida}?` | fase realizar_pedido, texto proposto |
@@ -46,11 +46,13 @@ Use os textos **exatamente** como estão abaixo. As partes entre chaves são pre
 | M36 | fechamento com o pedido vazio | `Seu pedido está vazio. Posso ajudar em algo mais?` | fase realizar_pedido, texto proposto |
 | M37 | peça recusada pelo cliente ou não escolhida em 3 tentativas | `A peça {peça} não entrou no pedido.` | fase realizar_pedido, texto proposto |
 | M38 | 3ª tentativa inválida na validação | `O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?` | fase realizar_pedido, texto proposto |
-| M39 | item incluído no pedido | `Incluído no pedido: {peça escolhida}, quantidade {quantidade}.` | fase realizar_pedido, texto proposto |
+| M39 | item incluído no pedido | `Incluído no pedido: {peça escolhida}, {quantidade do item}, {preço}, total {total}.` | decisão do usuário (preço, 2026-12-06), texto proposto |
 | M40 | o disponível (QtdProduto) é maior que 0, mas não cobre a quantidade pedida | `Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?` | decisão do usuário (oferece o disponível), texto proposto |
 | M41 | a opção escolhida não tem estoque (QtdProduto 0) | `Não temos {peça escolhida} em estoque. A peça não entrou no pedido.` | regra P21 do usuário, texto proposto |
-| M43 | interface web: conversa encerrada (botão "Encerrar conversa", "sair" ou aba fechada) | `Conversa encerrada. Para começar outra, recarregue a página.` | interface web, texto proposto |
 | M42 | ajuste para uma quantidade acima do disponível | `Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.` | estoque, texto proposto |
+| M43 | interface web: conversa encerrada (botão "Encerrar conversa", "sair" ou aba fechada) | `Conversa encerrada. Para começar outra, recarregue a página.` | interface web, texto proposto |
+| M44 | a opção escolhida não tem preço confiável (ver "Preço") | `Não temos o preço de {peça escolhida} confirmado. A peça não entrou no pedido.` | decisão do usuário (preço, 2026-12-06), texto proposto |
+| M45 | peça escolhida sem quantidade, vendida em conjunto (`QtdEmbalagem` > 1) | `Quantos conjuntos de {peça escolhida} você deseja? Cada conjunto tem {peças por conjunto} peças e custa {preço}.` | decisão do usuário (preço, 2026-12-06), texto proposto |
 
 ## Entrada do usuário (segurança)
 
@@ -87,8 +89,14 @@ A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa d
   - M7 com motorização informada: `Não encontramos este veículo na base MARCH, 2015, motor 2.0; certifique-se de que os dados estão corretos.`
   - M10: em `api-por-etapa.md`.
 - **`{peça}` (M11, M26, M29, M34, M37):** a peça como o usuário escreveu, em minúsculas. Na M11, vários itens se juntam com vírgula e "e"; nas mensagens do pedido, é uma peça por vez.
-- **`{peça escolhida}` (M27, M33, M39) e as linhas das listas M26 e M34:** `{descrição} ({número})`, com `descricao.normalizado` e `numero_produto.normalizado` da API. Um par "número" × "`#NAC_`número" com a mesma descrição é uma linha só, com o número sem `#NAC_` (decisão do usuário; P4 continua aberta).
-- **`{itens}` (M30):** uma linha por item do pedido, na ordem de inclusão: `Item {n}, {veículo}, {peça}, quantidade {quantidade}`. `{veículo}` é o `{dados do veículo}` da M10 e `{peça}` é a `{peça escolhida}`. **Sem preço** (decisão do usuário; o preço é da fase `preparar_orcamento`).
+- **`{peça escolhida}` (M27, M33, M39, M40 a M42, M44, M45):** `{descrição} ({número})`, com `descricao.normalizado` e `numero_produto.normalizado` da API. Um par "número" × "`#NAC_`número" com a mesma descrição é uma linha só, com o número sem `#NAC_` (decisão do usuário; P4 continua aberta).
+- **Linhas das listas M26 e M34:** `{peça escolhida} — {preço da lista}`, com ` — sem estoque` no fim quando o disponível é 0. `{preço da lista}` é `R$ 449,61 a unidade` ou `R$ 9,12 o conjunto de 24 peças`. A opção sem preço confiável leva ` — preço indisponível` no lugar do preço.
+- **Valores (`{preço}`, `{total}`):** em reais, no formato brasileiro, `R$ 1.234,56` (ponto nos milhares, vírgula e dois centavos).
+- **`{preço}` (M27, M39, M45):** na M27 e na M45, o valor (`R$ 449,61`); na M39, `R$ 449,61 cada` (unidade) ou `R$ 9,12 o conjunto` (conjunto).
+- **`{quantidade do item}` (M39):** `quantidade 2` (unidade) ou `2 conjuntos de 24 peças` (conjunto; `1 conjunto de 24 peças` no singular).
+- **`{disponível}` (M40), `{quantidade}` e `{quantidade anterior}` (M42):** o número (`87`) na unidade; `87 conjuntos` (`1 conjunto`) no conjunto.
+- **`{itens}` (M30):** uma linha por item do pedido, na ordem de inclusão: `Item {n}, {veículo}, {peça}, {quantidade do item}, valor unitário {valor}, total {total do item}` na unidade, ou `…, valor do conjunto {valor}, total {total do item}` no conjunto. `{veículo}` é o `{dados do veículo}` da M10 e `{peça}` é a `{peça escolhida}`. Exemplo: `Item 1, NISSAN LIVINA, 2013, motor MR18DE 1.8 16V L4 DOHC, FLEX, VALVULA ESC NISSAN TIDA 18 16V (54.485.0071), 2 conjuntos de 8 peças, valor do conjunto R$ 49,27, total R$ 98,54`.
+- **`{total}` (M30):** a soma dos totais dos itens.
 - **Listas (M8, M9, M18):** uma linha por item, numerada a partir de 1, logo abaixo da pergunta:
   ```
   O motor do seu veículo é um destes da lista?
@@ -221,7 +229,7 @@ O estado e os dados da conversa são mantidos. A próxima mensagem é tratada no
 
 ## Fase realizar_pedido (v3)
 
-Decisões do usuário de 2026-11-28; desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`. O objetivo é um pedido confirmado, com peça, veículo e quantidade de cada item, para a fase `preparar_orcamento`. Nada de preço aqui.
+Decisões do usuário de 2026-11-28; desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`. O objetivo é um pedido confirmado, com peça, veículo, quantidade, preço e total de cada item e o total do pedido, para a fase `preparar_orcamento`. O preço entrou por decisão do usuário de 2026-12-06 (seção "Preço"; desenho em `docs/superpowers/specs/2026-12-06-preco-no-pedido-design.md`).
 
 ### Busca
 
@@ -246,7 +254,7 @@ As palavras são normalizadas, no singular e sem as vazias (de, da, do, para, co
    - exato com várias: M26;
    - não exato: M34 ("opções mais próximas"), sempre com lista e com `[INFORMATIVA]`.
 
-Cada linha é `{descrição} ({número})`. Um par "número" × "`#NAC_`número" com a mesma descrição é uma linha só.
+Cada linha é `{descrição} ({número})`, seguida do preço (ver "Como montar os textos"). Um par "número" × "`#NAC_`número" com a mesma descrição é uma linha só.
 
 ### Estados e respostas
 
@@ -264,7 +272,7 @@ Pedido novo (peça ou veículo) sai do estado atual e segue como no início, **m
 | Estado | Mensagem | Resposta válida | Inválida | Na 3ª inválida |
 |---|---|---|---|---|
 | escolha da peça | M26 ou M34 | número, refino ou negativa (M37) | repete a lista | M37 e a próxima peça |
-| quantidade | M27 | 1 a 999 (M39) ou negativa (M37) | M33 | M37 e a próxima peça |
+| quantidade | M27 (unidade) ou M45 (conjunto) | 1 a 999 (M39) ou negativa (M37) | M33 | M37 e a próxima peça |
 | mais peças | M28, ou M35 | peça (mesmo veículo), outro veículo, "sim" (M6 da peça) ou negativa | repete | fecha o veículo |
 | validação | M30 | "sim" (M31 e JSON), "não" (M32) ou comando de ajuste | repete a M30 | M38; o pedido continua em aberto |
 | ajuste | M32 | comando de ajuste (volta à M30), ou "pronto" ou negativa (M30) | repete a M32 | M30 |
@@ -278,10 +286,27 @@ Pedido novo (peça ou veículo) sai do estado atual e segue como no início, **m
 - **Peças na fila:** a M29 de uma peça não para a fila; a próxima peça vem na mesma resposta.
 - **Cada inclusão é uma linha nova** do pedido.
 
+### Preço
+
+Decisão do usuário de 2026-12-06 (pendência P3 resolvida). O `preco` de cada produto vem da API (`PRODUTO.PrecoProduto`), em reais. A `qtd_embalagem` (`PRODUTO.QtdEmbalagem`) diz como o produto é vendido:
+- **`QtdEmbalagem` = 1:** por unidade. O preço é **unitário** (exemplo do usuário: pistão).
+- **`QtdEmbalagem` > 1:** em **conjunto indivisível** de `QtdEmbalagem` peças. O preço é **do conjunto** (exemplo do usuário: camisas de cilindro em conjunto de 4). Nunca chame esse preço de "unitário" nem o divida pelas peças.
+
+Por quê: a palavra "unitário" num preço de conjunto engana o cliente por um fator de até 24 (a maior embalagem da base).
+
+- **Quantidade:** o cliente pede unidades de venda. "2" de um produto com `QtdEmbalagem` = 4 são 2 conjuntos (8 peças). Não há fração de conjunto.
+- **Total do item:** preço da unidade de venda × quantidade. **Total do pedido:** a soma dos itens. Calcule com o valor exato da API (texto decimal), não com ponto flutuante; os centavos são só da exibição.
+- **Preço confiável:** entre os códigos da linha que têm preço na base (o par `#NAC_` sem preço fica de fora), todos com preço numérico positivo e `QtdEmbalagem` inteira ≥ 1, iguais entre si. Senão (preço não numérico, zerado ou negativo, preços ou embalagens diferentes no par, `QtdEmbalagem` ausente ou menor que 1):
+  - na lista, a linha leva ` — preço indisponível`;
+  - escolhida (pela lista ou direta), recebe a **M44** e **não entra** no pedido, como a peça sem estoque. A fila segue;
+  - registre `[REVISÃO]` com os códigos e os valores originais de `PrecoProduto` e `QtdEmbalagem`, e `[INFORMATIVA]` com a peça que não entrou.
+- **Ordem na escolha:** primeiro o preço (M44), depois o estoque (M41, M40), depois a quantidade (M27 ou M45).
+- **JSON do pedido:** cada item traz `preco` (moeda `BRL`, unidade de venda, peças por unidade de venda, valor, total do item, código e as evidências de `PrecoProduto` e `QtdEmbalagem`); o pedido traz `moeda` e `total_pedido`. Os totais precisam bater com valor × quantidade e com a soma dos itens.
+
 ### Estoque (QtdProduto)
 
-`quantidade_disponivel` de cada produto vem da API (`PRODUTO.QtdProduto`; significado confirmado pelo usuário em 2026-12-01). O disponível de uma linha é o maior entre os códigos do par `#NAC_`, sem somar, e desconta o que já está no pedido da mesma linha. Valor ausente ou negativo conta como 0.
-- **Na lista (M26, M34):** a linha com disponível 0 ganha ` — sem estoque` no fim. A quantidade exata não aparece na lista.
+`quantidade_disponivel` de cada produto vem da API (`PRODUTO.QtdProduto`; significado confirmado pelo usuário em 2026-12-01). Ela conta unidades de venda: conjuntos quando `QtdEmbalagem` > 1 (decisão do usuário de 2026-12-06). O disponível de uma linha é o maior entre os códigos do par `#NAC_`, sem somar, e desconta o que já está no pedido da mesma linha. Valor ausente ou negativo conta como 0.
+- **Na lista (M26, M34):** a linha com disponível 0 ganha ` — sem estoque` no fim, depois do preço. A quantidade exata não aparece na lista.
 - **Escolha de uma linha sem estoque** (pela lista ou direta): M41. A peça não entra, e a fila segue sem perguntar a quantidade.
 - **Quantidade acima do disponível** (positivo): M40, que oferece o disponível. "Sim" inclui o disponível (M39); "não" tira a peça (M37). Na terceira tentativa inválida, M37.
 - **Ajuste acima do disponível** ("item N: Q"): M42 e a M30 de novo. Nada muda no pedido.
