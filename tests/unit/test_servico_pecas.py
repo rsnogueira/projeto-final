@@ -308,3 +308,15 @@ def test_busca_por_veiculo_conta_so_as_pecas_visiveis(servico):
 def test_detalhe_da_peca_sem_preco_continua_respondendo(servico):
     r = servico.obter(6809)
     assert r.dados.codigo_produto == 6809 and alerta(r, CodigoAlerta.PRECO_AUSENTE)
+
+
+def test_preco_nao_numerico_continua_visivel_com_revisao(criar_banco):
+    """Só o NULL fica fora da busca; preço preenchido mas não numérico aparece, com PRECO_AUSENTE e o original."""
+    conexao, servico = _servico_da_base(criar_banco("UPDATE PRODUTO SET PrecoProduto = 'abc' WHERE CodigoProduto = 6809;"))
+    try:
+        r = servico.da_aplicacao(35368, grupo=39)
+        assert codigos(r) == [6809]
+        assert r.dados[0].preco.normalizado is None and r.dados[0].preco.original == "abc"
+        assert alerta(r, CodigoAlerta.PRECO_AUSENTE).contexto["codigos_produto"] == [6809]
+    finally:
+        conexao.close()

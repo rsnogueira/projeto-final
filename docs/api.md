@@ -132,7 +132,7 @@ Sem `chave_motor`, a mesma busca traz também as bronzinas do motor 2.8 SPRINT, 
 | `MOTORIZACAO_COMPOSTA` | Motorização com mais de um código. |
 | `MOTORIZACAO_NAO_INTERPRETADA` | Motorização sem cilindrada reconhecível. |
 | `COMBUSTIVEL_CONFLITANTE` | Mesmo motor com combustíveis diferentes para o mesmo modelo e ano. |
-| `PRECO_AUSENTE` | Peça sem preço na base. |
+| `PRECO_AUSENTE` | Peça sem preço na base, ou com um preço que não é um número finito (o original fica na evidência; nada é suposto). |
 | `PRECO_SUSPEITO` | Preço zerado ou negativo. O critério para outros casos suspeitos é a pendência P16. |
 | `QUANTIDADE_SUSPEITA` | Quantidade disponível (`QtdProduto`) negativa. Revisão humana. |
 | `PRODUTOS_SEM_PRECO_OCULTOS` | Informativo. Nas três buscas de peças por veículo (`POST /v1/veiculos/pecas`, `GET /v1/veiculos/{codigo_aplicacao}/pecas` e `GET /v1/pecas`), as peças com `PrecoProduto` nulo não são exibidas: nunca estiveram no estoque (regra do usuário, 2026-12-06). O alerta lista os códigos (`contexto.codigos_produto`), com a evidência do preço nulo. O detalhe `GET /v1/pecas/{codigo_produto}` continua mostrando qualquer peça. |

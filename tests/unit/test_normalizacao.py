@@ -155,3 +155,12 @@ def test_normalizar_preco_sem_arredondar(valor, esperado):
 )
 def test_numero_produto_base(numero, esperado):
     assert numero_produto_base(numero) == esperado
+
+
+@pytest.mark.parametrize(("valor", "esperado"), [
+    ("abc", None), ("12,50", None), ("NaN", None), ("Infinity", None), ("", None), ("  ", None),
+    (" 11.1 ", Decimal("11.1")), (float("nan"), None),
+])
+def test_normalizar_preco_invalido_vira_ausente_sem_erro(valor, esperado):
+    """Preço que não é um número finito vira ausente (null) em vez de derrubar a normalização."""
+    assert normalizar_preco(valor) == esperado

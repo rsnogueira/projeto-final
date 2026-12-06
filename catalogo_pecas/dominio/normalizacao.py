@@ -3,7 +3,7 @@
 import re
 import unicodedata
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from catalogo_pecas.dominio.modelos import Correspondencia, MotorNormalizado
 
@@ -151,11 +151,16 @@ def interpretar_motorizacao(texto: str | None) -> MotorNormalizado:
 # --- produtos ------------------------------------------------------------------
 
 
-def normalizar_preco(valor: float | int | None) -> Decimal | None:
-    """Decimal exato a partir do texto do número, sem arredondar."""
+def normalizar_preco(valor: float | int | str | None) -> Decimal | None:
+    """Decimal exato a partir do texto do número, sem arredondar. O que não for um número finito ("abc", "12,50",
+    "NaN", texto vazio) vira ausente (None, com PRECO_AUSENTE): nunca se supõe o valor, e a normalização não falha."""
     if valor is None or isinstance(valor, bool):
         return None
-    return Decimal(str(valor))
+    try:
+        preco = Decimal(str(valor).strip())
+    except InvalidOperation:
+        return None
+    return preco if preco.is_finite() else None
 
 
 def numero_produto_base(numero: str) -> str:
