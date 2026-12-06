@@ -1,6 +1,7 @@
 """Carrinho do pedido: quantidade, comandos de ajuste, linhas da M30, JSON e alertas por produto."""
 
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -12,6 +13,16 @@ from chatbot_vendas.realizar_pedido.carrinho import (
     interpretar_ajustes,
     interpretar_quantidade,
 )
+from chatbot_vendas.realizar_pedido.preco import PrecoVenda
+
+EVIDENCIA_PRECO = {"tabela": "PRODUTO", "chave": {"CodigoProduto": 6809}, "coluna": "PrecoProduto",
+                   "valor_original": 104.66}
+EVIDENCIA_EMBALAGEM = {"tabela": "PRODUTO", "chave": {"CodigoProduto": 6809}, "coluna": "QtdEmbalagem",
+                       "valor_original": 2}
+CONJUNTO = PrecoVenda(valor=Decimal("104.66"), embalagem=2, codigo_produto=6809,
+                      evidencias=[EVIDENCIA_PRECO, EVIDENCIA_EMBALAGEM])
+UNIDADE = PrecoVenda(valor=Decimal("449.61"), embalagem=1, codigo_produto=6809,
+                     evidencias=[EVIDENCIA_PRECO, EVIDENCIA_EMBALAGEM])
 
 VEICULO = {"descricao": "NISSAN SENTRA, 2016, motor CVVTCS 2.0 16V, FLEX", "chave_motor": "CVVTCS|2.0|16V|L4|DOHC",
            "combustivel": "FLEX", "codigos_aplicacao": [34568]}
@@ -37,8 +48,8 @@ RESPOSTA = {"alertas": [ALERTA_PRECO, ALERTA_DUPLICIDADE, {"codigo": "X", "sever
                                                            "contexto": {}}]}
 
 
-def _item(quantidade: int = 2, alertas=None) -> ItemPedido:
-    return ItemPedido(veiculo=VEICULO, peca_solicitada="bronzina", opcao=OPCAO, quantidade=quantidade,
+def _item(quantidade: int = 2, alertas=None, preco: PrecoVenda = CONJUNTO) -> ItemPedido:
+    return ItemPedido(veiculo=VEICULO, peca_solicitada="bronzina", opcao=OPCAO, quantidade=quantidade, preco=preco,
                       alertas=alertas if alertas is not None else [])
 
 
@@ -57,11 +68,15 @@ def test_interpretar_ajustes():
     assert interpretar_ajustes("oi") is None
 
 
-def test_linhas_da_m30_sem_preco():
+def test_linhas_da_m30_com_preco_e_total():
     carrinho = Carrinho()
     carrinho.adicionar(_item(2))
+    carrinho.adicionar(_item(3, preco=UNIDADE))
+    veiculo_peca = "NISSAN SENTRA, 2016, motor CVVTCS 2.0 16V, FLEX, BRONZINA BIELA STD (55.386.007)"
     assert carrinho.linhas() == [
-        "Item 1, NISSAN SENTRA, 2016, motor CVVTCS 2.0 16V, FLEX, BRONZINA BIELA STD (55.386.007), quantidade 2"]
+        f"Item 1, {veiculo_peca}, 2 conjuntos de 2 peças, valor do conjunto R$ 104,66, total R$ 209,32",
+        f"Item 2, {veiculo_peca}, quantidade 3, valor unitário R$ 449,61, total R$ 1.348,83"]
+    assert carrinho.total() == Decimal("1558.15")
 
 
 def test_aplicar_remove_e_altera_pela_numeracao_mostrada():
@@ -110,6 +125,28 @@ def test_para_json():
     assert item["revisao_humana"] is True
     assert not {"nome", "telefone"} & _chaves(dados)
     assert "usuário" in json.dumps(dados, ensure_ascii=False)
+    assert item["preco"] == {
+        "moeda": "BRL", "unidade_venda": "conjunto", "pecas_por_unidade_venda": 2,
+        "valor_unidade_venda": "104.66", "total_item": "209.32", "codigo_produto": 6809,
+        "evidencias": [EVIDENCIA_PRECO, EVIDENCIA_EMBALAGEM],
+    }
+    assert (dados["moeda"], dados["total_pedido"]) == ("BRL", "209.32")
+    assert not any("Sem preço" in o for o in dados["observacoes"])
+
+
+def test_json_totais_recalculados_batem_com_os_itens():
+    """Validação do CLAUDE.md: o total de cada item é valor × quantidade, e o do pedido é a soma dos itens."""
+    carrinho = Carrinho()
+    carrinho.adicionar(_item(2))
+    carrinho.adicionar(_item(3, preco=UNIDADE))
+    dados = json.loads(json.dumps(carrinho.para_json("s.txt", 1, "x"), ensure_ascii=False))
+    soma = Decimal("0")
+    for item in dados["itens"]:
+        total = Decimal(item["preco"]["valor_unidade_venda"]) * item["quantidade"]
+        assert Decimal(item["preco"]["total_item"]) == total
+        soma += total
+    assert Decimal(dados["total_pedido"]) == soma == Decimal("1558.15")
+    assert dados["itens"][1]["preco"]["unidade_venda"] == "unidade"
 
 
 def test_alertas_dos_produtos():
@@ -136,5 +173,6 @@ def test_revisao_humana_pelo_alerta_do_veiculo():
     """Revisão final, achado 7: combustível conflitante (alerta do veículo) exige revisão mesmo sem alerta da peça."""
     carrinho = Carrinho()
     veiculo = {**VEICULO, "alertas": [{"codigo": "COMBUSTIVEL_CONFLITANTE", "severidade": "revisao"}]}
-    carrinho.adicionar(ItemPedido(veiculo=veiculo, peca_solicitada="bronzina", opcao=OPCAO, quantidade=1, alertas=[]))
+    carrinho.adicionar(ItemPedido(veiculo=veiculo, peca_solicitada="bronzina", opcao=OPCAO, quantidade=1,
+                                  preco=CONJUNTO, alertas=[]))
     assert carrinho.para_json("s.txt", 1, "x")["itens"][0]["revisao_humana"] is True

@@ -22,9 +22,9 @@ Cada valor da base vem rastreado: `original`, `normalizado` (`null` quando ausen
 | Fabricante (3) | `GET /v1/fabricantes` | `dados[].codigo_fabricante`, `dados[].descricao.normalizado`, `dados[].quantidade_aplicacoes` |
 | Modelo (3) | `GET /v1/veiculos?modelo={modelo}` | `total`, `dados[].descricao`, `dados[].correspondencia` (`tipo`, `confianca`) |
 | Estado da API | `GET /v1/saude` | `somente_leitura`, SHA-256 |
-| Peças do veículo (9) | `POST /v1/veiculos/pecas` com `{"codigos_aplicacao": [...]}` (as aplicações do candidato escolhido; ver "Fase realizar_pedido") | `dados[]`: `codigo_produto`, `grupo`, `descricao`, `numero_produto`, `qtd_embalagem`, `quantidade_disponivel` (estoque), `preco` (não exibido); `alertas` (`PRODUTOS_SEM_PRECO_OCULTOS` (informativo: as peças com preço nulo ficam fora da lista), `QUANTIDADE_SUSPEITA` (revisão)) |
+| Peças do veículo (9) | `POST /v1/veiculos/pecas` com `{"codigos_aplicacao": [...]}` (as aplicações do candidato escolhido; ver "Fase realizar_pedido") | `dados[]`: `codigo_produto`, `grupo`, `descricao`, `numero_produto`, `qtd_embalagem` (unidade ou conjunto de venda), `quantidade_disponivel` (estoque), `preco` (em reais, do conjunto quando `qtd_embalagem` > 1; ver "Preço" em `fluxo-e-mensagens.md`); `alertas` (`PRODUTOS_SEM_PRECO_OCULTOS` (informativo: as peças com preço nulo ficam fora da lista), `QUANTIDADE_SUSPEITA` (revisão)) |
 
-**Não usadas pelo chatbot:** `GET /v1/pecas`, `GET /v1/veiculos/{codigo_aplicacao}/pecas` e `GET /v1/pecas/{codigo_produto}`. O preço só será apresentado na fase `preparar_orcamento`.
+**Não usadas pelo chatbot:** `GET /v1/pecas`, `GET /v1/veiculos/{codigo_aplicacao}/pecas` e `GET /v1/pecas/{codigo_produto}`. O preço apresentado no pedido vem só da busca por veículo (`POST /v1/veiculos/pecas`).
 
 ## Como decidir com a resposta da busca
 

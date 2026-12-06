@@ -1,4 +1,4 @@
-"""Catálogo de mensagens fixas (M1 a M43) e montagem das partes variáveis.
+"""Catálogo de mensagens fixas (M1 a M45) e montagem das partes variáveis.
 
 Os textos são os de .claude/skills/analise-pedido-orcamento/references/fluxo-e-mensagens.md; o teste
 tests/chatbot/test_mensagens.py garante que não divergem. Nenhuma resposta ao usuário sai fora daqui.
@@ -36,10 +36,10 @@ MENSAGENS: dict[str, str] = {
     "M25": "Sua mensagem é muito longa. Poderia resumi-la em até 500 caracteres?",
     # fase realizar_pedido (v3)
     "M26": "Encontrei estas opções de {peça} para o seu veículo. Qual delas você deseja?",
-    "M27": "Qual a quantidade de {peça escolhida}?",
+    "M27": "Qual a quantidade de {peça escolhida}? Preço unitário: {preço}.",
     "M28": "Deseja mais alguma peça para esse veículo?",
     "M29": "Não encontramos {peça} para {dados do veículo}.",
-    "M30": "Confira o seu pedido:\n{itens}\nConfirma o pedido?",
+    "M30": "Confira o seu pedido:\n{itens}\nTotal do pedido: {total}\nConfirma o pedido?",
     "M31": "Pedido registrado com sucesso. Posso ajudar em algo mais?",
     "M32": 'Informe o item a remover ou a nova quantidade (ex.: "tirar o 2" ou "item 1: 4").',
     "M33": "A quantidade precisa ser um número inteiro de 1 a 999. Qual a quantidade de {peça escolhida}?",
@@ -49,20 +49,25 @@ MENSAGENS: dict[str, str] = {
     "M36": "Seu pedido está vazio. Posso ajudar em algo mais?",
     "M37": "A peça {peça} não entrou no pedido.",
     "M38": "O pedido não foi confirmado e continua em aberto. Posso ajudar em algo mais?",
-    "M39": "Incluído no pedido: {peça escolhida}, quantidade {quantidade}.",
+    "M39": "Incluído no pedido: {peça escolhida}, {quantidade do item}, {preço}, total {total}.",
     # estoque pela QtdProduto (quantidade disponível)
     "M40": "Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?",
     "M41": "Não temos {peça escolhida} em estoque. A peça não entrou no pedido.",
     "M42": "Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.",
     # interface web: a conversa encerrada (botão, "sair" ou aba fechada)
     "M43": "Conversa encerrada. Para começar outra, recarregue a página.",
+    # preço no pedido (regra do usuário de 2026-12-06: unidade quando QtdEmbalagem = 1, conjunto quando maior)
+    "M44": "Não temos o preço de {peça escolhida} confirmado. A peça não entrou no pedido.",
+    "M45": "Quantos conjuntos de {peça escolhida} você deseja? Cada conjunto tem {peças por conjunto} peças e custa {preço}.",
 }
 
-# Sufixo da linha de uma opção sem estoque nas listas M26 e M34 (a quantidade exata não é mostrada na lista)
-SEM_ESTOQUE = " — sem estoque"
+# Linha de uma opção nas listas M26 e M34: "{peça} — {preço}", e os sufixos de sem preço e de sem estoque
+SEPARADOR_LISTA = " — "
+SEM_PRECO = " — preço indisponível"
+SEM_ESTOQUE = " — sem estoque"  # a quantidade exata não é mostrada na lista
 
-# Uma linha de {itens} na M30 (sem preço: o preço é da fase preparar_orcamento)
-ITEM_PEDIDO = "Item {n}, {veiculo}, {peca}, quantidade {quantidade}"
+# Uma linha de {itens} na M30: {quantidade} e {preco} vêm de chatbot_vendas.realizar_pedido.preco
+ITEM_PEDIDO = "Item {n}, {veiculo}, {peca}, {quantidade}, {preco}, total {total}"
 
 _ROTULOS_FALTANTES = {
     "modelo": "o modelo do veículo",
@@ -75,13 +80,16 @@ _ROTULOS_FALTANTES = {
 
 def formatar(codigo: str, *, dados_faltantes: str = "", dados_do_veiculo: str = "", peca: str = "",
              fabricante: str = "", modelo: str = "", peca_escolhida: str = "", quantidade: str = "",
-             itens: str = "", disponivel: str = "", n: str = "", quantidade_anterior: str = "") -> str:
+             itens: str = "", disponivel: str = "", n: str = "", quantidade_anterior: str = "",
+             quantidade_do_item: str = "", preco: str = "", total: str = "", pecas_por_conjunto: str = "") -> str:
     """Texto da mensagem com os placeholders da skill substituídos."""
     texto = MENSAGENS[codigo]
     for marcador, valor in (("{dados faltantes}", dados_faltantes), ("{dados do veículo}", dados_do_veiculo),
                             ("{peça escolhida}", peca_escolhida), ("{peça}", peca), ("{FABRICANTE}", fabricante),
                             ("{MODELO}", modelo), ("{quantidade anterior}", quantidade_anterior),
-                            ("{quantidade}", quantidade), ("{itens}", itens), ("{disponível}", disponivel), ("{n}", n)):
+                            ("{quantidade do item}", quantidade_do_item), ("{quantidade}", quantidade),
+                            ("{itens}", itens), ("{disponível}", disponivel), ("{n}", n), ("{preço}", preco),
+                            ("{total}", total), ("{peças por conjunto}", pecas_por_conjunto)):
         texto = texto.replace(marcador, valor)
     return texto
 

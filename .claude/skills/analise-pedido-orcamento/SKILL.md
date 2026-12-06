@@ -1,6 +1,6 @@
 ---
 name: analise-pedido-orcamento
-description: Procedimento do projeto para analisar pedidos de orçamento de peças de motor automotivo e conduzir a conversa do chatbot de vendas - triagem da mensagem, dados obrigatórios (modelo, ano, peça), identificação do veículo e do motor pela API local, perguntas complementares de motor e combustível, busca das peças do veículo e montagem do pedido (escolha, quantidade, validação sem preço), mensagens fixas, pendências e evidências. Use sempre que a tarefa envolver um pedido de peça para um veículo (por exemplo, bronzina do Frontier 2008), perguntas sobre fornecedor, fabricante ou modelo atendidos, ou a implementação, os testes ou a revisão do chatbot e do seu fluxo de conversa, mesmo que a skill não seja citada.
+description: Procedimento do projeto para analisar pedidos de orçamento de peças de motor automotivo e conduzir a conversa do chatbot de vendas - triagem da mensagem, dados obrigatórios (modelo, ano, peça), identificação do veículo e do motor pela API local, perguntas complementares de motor e combustível, busca das peças do veículo e montagem do pedido (escolha, quantidade, preço por unidade ou por conjunto, validação com totais), mensagens fixas, pendências e evidências. Use sempre que a tarefa envolver um pedido de peça para um veículo (por exemplo, bronzina do Frontier 2008), perguntas sobre fornecedor, fabricante ou modelo atendidos, ou a implementação, os testes ou a revisão do chatbot e do seu fluxo de conversa, mesmo que a skill não seja citada.
 ---
 
 # Análise de pedidos de orçamento de peças de motor
@@ -24,13 +24,13 @@ O `CLAUDE.md` do repositório prevalece sobre esta skill em caso de conflito.
 ## Alcance (v3, fase `realizar_pedido`)
 
 O chatbot identifica o veículo e **realiza o pedido**: busca as peças do veículo na API (`POST /v1/veiculos/pecas`), o cliente escolhe cada peça e a quantidade, valida o pedido e o confirma. Por quê: o pedido confirmado é a entrada da fase seguinte, `preparar_orcamento`.
-- **Sem preço** em nenhuma mensagem. O preço e o total são da fase `preparar_orcamento` (decisão do usuário).
+- **Preço em reais, como a base o vende** (decisão do usuário de 2026-12-06; seção "Preço" da referência). `QtdEmbalagem` = 1: o produto é vendido por unidade e o preço é **unitário**. `QtdEmbalagem` > 1: é vendido em **conjunto indivisível** de `QtdEmbalagem` peças e o preço é **do conjunto**. A quantidade pedida e o estoque contam unidades de venda (conjuntos). Por quê: chamar de "unitário" o preço de um conjunto de 24 peças faria o cliente entender um valor 24 vezes errado. O preço aparece na lista (M26/M34), na escolha (M27 ou M45), na inclusão (M39) e na validação (M30, com o total de cada item e do pedido). Opção sem preço confiável não entra no pedido (M44). Descontos, frete e o restante do orçamento continuam na fase `preparar_orcamento`.
 - **Sem sinônimos.** Peça não encontrada é informada (M29) e registrada para revisão humana.
 - **Estoque pela `QtdProduto`** (quantidade disponível, exposta pela API como `quantidade_disponivel`; significado confirmado pelo usuário em 2026-12-01). Peça sem estoque é informada (M41) e não entra no pedido; quantidade acima do disponível recebe a oferta do disponível (M40); ajuste acima do disponível, a M42. Não diga que há estoque sem o valor da API.
 
 ## Fluxo
 
-Os códigos M1 a M42 são as mensagens fixas de `references/fluxo-e-mensagens.md`, e cada etapa tem os detalhes lá. As chamadas à API, os campos lidos e o que fazer com cada alerta estão em `references/api-por-etapa.md`.
+Os códigos M1 a M45 são as mensagens fixas de `references/fluxo-e-mensagens.md`, e cada etapa tem os detalhes lá. As chamadas à API, os campos lidos e o que fazer com cada alerta estão em `references/api-por-etapa.md`.
 
 1. **Abertura e identificação** (só no chatbot): M1 e M2. Peça nome e telefone e valide pelas regras da referência. Faltando algum, peça de novo só o que faltou. Depois, M3.
 2. **Triagem.** Mensagem incompreensível: M4. Mensagem compreensível que não trata de peça de motor nem de uma pergunta aceitável: M5. Saudação ou agradecimento: responda com M3.
@@ -49,10 +49,11 @@ Os códigos M1 a M42 são as mensagens fixas de `references/fluxo-e-mensagens.md
 8. **Veículo encontrado.** M10 com os dados do veículo e, na mesma resposta, a etapa 9 para as peças pedidas.
 9. **Pedido** (fase `realizar_pedido`; regras completas em "Fase realizar_pedido" de `references/fluxo-e-mensagens.md`).
    - Busque as peças das aplicações do candidato escolhido. Com combustível conflitante na base, use todas as aplicações do motor (decisão do usuário).
-   - Para cada peça pedida, aplique a regra de seleção: nenhuma do tipo pedido, M29; correspondência exata com uma linha, escolha direta; exata com várias, M26; só aproximadas, M34. A quantidade vem do pedido ou da M27.
-   - Cada item incluído recebe a M39. Sem mais peças na fila, M28. Uma peça nova reaproveita o veículo; outro veículo volta à etapa 5 e **mantém o pedido**.
+   - Para cada peça pedida, aplique a regra de seleção: nenhuma do tipo pedido, M29; correspondência exata com uma linha, escolha direta; exata com várias, M26; só aproximadas, M34. Cada linha da lista traz o preço da opção. A quantidade vem do pedido, ou da M27 (unidade) ou da M45 (conjunto).
+   - Ao escolher, confira primeiro o preço (seção "Preço" da referência): sem preço confiável → M44, e a peça não entra.
+   - Cada item incluído recebe a M39, com o preço e o total do item. Sem mais peças na fila, M28. Uma peça nova reaproveita o veículo; outro veículo volta à etapa 5 e **mantém o pedido**.
    - Antes de incluir, confira o disponível (seção "Estoque (QtdProduto)" da referência): 0 → M41; menor que o pedido → M40; na lista, a linha sem estoque leva " — sem estoque".
-   - Ao fechar: o próximo veículo pendente (M19), ou a M30 com os itens, **sem preço**. "Não" leva à M32 (ajuste); "sim" confirma (M31) e grava o JSON do pedido.
+   - Ao fechar: o próximo veículo pendente (M19), ou a M30 com os itens, os valores e o total do pedido. "Não" leva à M32 (ajuste, e a M30 volta recalculada); "sim" confirma (M31) e grava o JSON do pedido.
    - Motor e combustível não passam de um veículo para outro.
 
 Falha técnica (API fora do ar, erro HTTP, falha da LLM): M22, com registro nas pendências. Nunca responda de memória.
@@ -68,7 +69,8 @@ Antes de enviar a resposta, confira:
 - todo alerta de severidade `revisao` das respostas usadas está nas pendências, com a evidência;
 - dados ausentes estão como ausentes (`null`), não completados;
 - toda peça apresentada (descrição e número) veio da resposta de peças da API para as aplicações do veículo, e nenhuma foi escolhida por suposição;
-- nenhum preço foi apresentado, e nenhuma informação da FIPE foi apresentada como dado da base.
+- todo preço apresentado é o `preco.normalizado` da API para a opção, rotulado como "unitário" só com `QtdEmbalagem` = 1 e como "do conjunto" quando maior, e todo total é preço × quantidade (somado no pedido), sem arredondar além dos centavos da exibição;
+- nenhuma informação da FIPE foi apresentada como dado da base.
 
 ## Pendências
 
@@ -76,7 +78,7 @@ Registre:
 - os alertas de severidade `revisao`, com código, mensagem e evidência (tabela, chave e coluna);
 - as ambiguidades e como foram resolvidas (ex.: "5 motores candidatos; o usuário escolheu o 3");
 - os dados ausentes que afetam a identificação;
-- a peça não encontrada para o veículo, a escolha de cada opção de peça e o pedido confirmado (ou não confirmado ao encerrar);
+- a peça não encontrada para o veículo, a escolha de cada opção de peça, a opção sem preço confiável (com os valores da base) e o pedido confirmado (ou não confirmado ao encerrar);
 - qualquer divergência entre a FIPE e a base.
 
 No chatbot, as pendências vão para a seção final do TXT da sessão (`references/registro-sessao.md`). No uso direto, vão para o fim da resposta.
@@ -104,7 +106,7 @@ O servidor MCP `fipex` ajuda a **interpretar e confirmar** o que o usuário info
 
 ## Onde aprofundar
 
-- `references/fluxo-e-mensagens.md`: catálogo de mensagens (M1 a M25), entrada do usuário (limpeza, limite de 500 caracteres e mascaramento antes da LLM), tentativas inválidas, reaproveitamento depois de um veículo concluído, montagem dos textos variáveis, separação de fabricante e modelo, regra de compatibilidade de motor, regras de identificação, ano, listas e casos-limite (inclusive a regra P17).
+- `references/fluxo-e-mensagens.md`: catálogo de mensagens (M1 a M45), fase realizar_pedido (seleção, preço, estoque), entrada do usuário (limpeza, limite de 500 caracteres e mascaramento antes da LLM), tentativas inválidas, reaproveitamento depois de um veículo concluído, montagem dos textos variáveis, separação de fabricante e modelo, regra de compatibilidade de motor, regras de identificação, ano, listas e casos-limite (inclusive a regra P17).
 - `references/api-por-etapa.md`: endpoint por etapa, campos usados, alerta → ação e um exemplo trabalhado (March 2015).
 - `references/registro-sessao.md`: formato do TXT da sessão do chatbot.
 - No repositório: `docs/api.md` (contrato completo da API), `docs/dados.md` (normalização e problemas da base), `docs/pendencias.md` (decisões em aberto) e `Documentacao/requisito/requisito_preliminar_chatbot.txt` (requisito).

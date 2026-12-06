@@ -48,20 +48,21 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 - FIPE: a consulta pelo servidor MCP `fipex` (`.mcp.json`) pode ser usada para dar precisão à identificação e à confirmação do veículo, nos limites de "Confiabilidade dos dados".
 
 ### v3 — fase `realizar_pedido`
-- Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido sem preço e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências. Desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
+- Integração com a API para consulta das peças do veículo identificado. O cliente escolhe a peça e a quantidade, pede mais peças (inclusive de outro veículo), valida o pedido com os valores e o total e pode ajustá-lo. O pedido confirmado é gravado em JSON, com evidências. Desenho em `docs/superpowers/specs/2026-11-28-realizar-pedido-design.md`.
 - Peças sem preço (`PrecoProduto` nulo) não aparecem na busca por veículo, porque nunca estiveram no estoque (regra do usuário, 2026-12-06); a API as lista no alerta informativo `PRODUTOS_SEM_PRECO_OCULTOS`. Desenho em `docs/superpowers/specs/2026-12-06-pecas-sem-preco-design.md`.
 - Cadastro de sinônimos de peças e nova busca por sinônimo quando a peça não for encontrada, em plano próprio. Onde guardar o cadastro se decide nesse plano: o banco é somente leitura e alterá-lo exige autorização explícita.
+- Preço no pedido (decisão do usuário, 2026-12-06; P3 resolvida): o `PrecoProduto` está em reais. Com `QtdEmbalagem` = 1 o produto é vendido por unidade e o preço é unitário; com `QtdEmbalagem` > 1 é vendido em conjunto indivisível de `QtdEmbalagem` peças e o preço é do conjunto (só se diz "unitário" com `QtdEmbalagem` = 1). A quantidade do pedido e a `QtdProduto` contam unidades de venda. O preço aparece na lista de opções, na escolha, na inclusão e na validação, com o total de cada item e do pedido. Opção sem preço confiável não entra no pedido. Desenho em `docs/superpowers/specs/2026-12-06-preco-no-pedido-design.md`.
 - Estoque: validado pela `PRODUTO.QtdProduto`, a quantidade disponível (significado confirmado pelo usuário em 2026-12-01). Peça sem estoque é informada ao cliente e não entra no pedido; com estoque menor que o pedido, o chatbot oferece o disponível. A API expõe o valor como `quantidade_disponivel`. Desenho em `docs/superpowers/specs/2026-12-01-estoque-qtdproduto-design.md`.
 - Interface web: prova de conceito local com Gradio, além do terminal (`python -m chatbot_vendas.web`, só em `127.0.0.1:7860`, layout no estilo WhatsApp, uma conversa e um TXT por aba). Desenho em `docs/superpowers/specs/2026-12-06-interface-web-design.md`.
 
 ### v4 — fase `preparar_orcamento`
-- Preços e montagem do orçamento a partir do pedido confirmado.
+- Montagem do orçamento a partir do pedido confirmado (os preços e os totais do pedido já vêm da fase `realizar_pedido`): descontos, frete, condições e o que mais o orçamento exigir.
 
 ### Fora do escopo até nova decisão
 - Servidores MCP, exceto o `fipex` a partir da v2, e só para identificar e confirmar o veículo.
 - Busca por sinônimos antes da v3.
 - Busca de peças no chatbot antes da v3.
-- Orçamento (preços e totais) no chatbot antes da v4.
+- Orçamento no chatbot antes da v4, além do preço e dos totais do pedido (descontos, frete, condições).
 - Interface web exposta fora deste computador (exige autenticação: P20).
 - Qualquer fonte de dados além do SQLite. A FIPE, na v2, só apoia a identificação do veículo. Ela não é fonte de dados de peças, motores nem compatibilidade.
 
@@ -93,7 +94,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 .venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também $env:CHATBOT_TESTE_LLM_REAL=1 na sessão)
 ```
 
-Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `partida` (preparação comum), `__main__` (terminal), `web` (página Gradio); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
+Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `preco`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `partida` (preparação comum), `__main__` (terminal), `web` (página Gradio); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
 
 ## Processo de trabalho do agente
 
@@ -192,7 +193,7 @@ Antes de declarar qualquer tarefa concluída:
    - dados ausentes estão como `null` e registrados;
    - conflitos e ambiguidades estão listados;
    - os itens para revisão humana estão presentes quando exigidos;
-   - os totais recalculados batem com os itens, quando houver orçamento (a partir da v4);
+   - os totais recalculados batem com os itens (no pedido, desde 2026-12-06, e no orçamento, a partir da v4);
    - a partir da v2, a seção de pendências do TXT da sessão contém todo item para revisão humana das respostas da API usadas na sessão.
 5. **Conversa (a partir da v2)**:
    - Validar os cenários do requisito preliminar:

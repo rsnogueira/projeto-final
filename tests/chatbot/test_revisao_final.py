@@ -1,7 +1,7 @@
 """Reproduções da revisão final do branch (C1, I1, I3–I7), como cenários de conversa sobre a base real."""
 
 import pytest
-from apoio_chatbot import interp, perg, veic
+from apoio_chatbot import interp, opcao, perg, veic
 
 from chatbot_vendas.erros import FalhaTecnica
 from chatbot_vendas.mensagens import MENSAGENS as M
@@ -17,8 +17,8 @@ LISTA_MARCH_2015 = ("O motor do seu veículo é um destes da lista?\n1. D4D HI-P
                     "3. HR10 1.0 12V L3 DOHC\n4. HR16DE - 1.6L 16V DOHC L4\n5. HR16 - 1.6L 16V DOHC L4")
 M10_MARCH_HR16 = "Veículo encontrado com sucesso: NISSAN MARCH, 2015, motor HR16 - 1.6L 16V DOHC L4, FLEX."
 M26_MARCH_HR16 = ("Encontrei estas opções de válvula para o seu veículo. Qual delas você deseja?\n"
-                  "1. VALVULA ADM NISSAN MARCH 1.6 16V (54.540.0071)\n"
-                  "2. VALVULA ESC NISSAN MARCH 1.6 16V (54.541.0071)")
+                  f"1. {opcao('VALVULA ADM NISSAN MARCH 1.6 16V (54.540.0071)')}\n"
+                  f"2. {opcao('VALVULA ESC NISSAN MARCH 1.6 16V (54.541.0071)')}")
 DOIS = "bronzina do March 2015 e do Kicks 2018"
 ROTEIRO_DOIS = {DOIS: interp(veiculos=[veic("March", "2015", pecas=["bronzina"]), veic("Kicks", "2018", pecas=["bronzina"])])}
 M18_DOIS = "Recebi pedidos para mais de um veículo. Por qual deles começamos?\n1. MARCH, 2015\n2. KICKS, 2018"
