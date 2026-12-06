@@ -1,4 +1,4 @@
-"""Catálogo de mensagens fixas (M1 a M42) e montagem das partes variáveis.
+"""Catálogo de mensagens fixas (M1 a M43) e montagem das partes variáveis.
 
 Os textos são os de .claude/skills/analise-pedido-orcamento/references/fluxo-e-mensagens.md; o teste
 tests/chatbot/test_mensagens.py garante que não divergem. Nenhuma resposta ao usuário sai fora daqui.
@@ -54,6 +54,8 @@ MENSAGENS: dict[str, str] = {
     "M40": "Temos {disponível} de {peça escolhida} em estoque. Deseja essa quantidade?",
     "M41": "Não temos {peça escolhida} em estoque. A peça não entrou no pedido.",
     "M42": "Não temos estoque para {quantidade} de {peça escolhida}. O item {n} continua com {quantidade anterior}.",
+    # interface web: a conversa encerrada (botão, "sair" ou aba fechada)
+    "M43": "Conversa encerrada. Para começar outra, recarregue a página.",
 }
 
 # Sufixo da linha de uma opção sem estoque nas listas M26 e M34 (a quantidade exata não é mostrada na lista)
