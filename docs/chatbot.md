@@ -16,16 +16,30 @@ Em dois terminais PowerShell, na raiz do projeto:
 # terminal 1: a API
 .venv\Scripts\python.exe -m catalogo_pecas servidor
 
-# terminal 2: o chatbot
-$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
+# terminal 2: o chatbot (a chave vem do .env ou da sessão; veja abaixo)
 .venv\Scripts\python.exe -m chatbot_vendas
 ```
 
-Use o `Read-Host` para informar a chave. Se a chave for escrita direto no comando (`$env:GEMINI_API_KEY = "..."`), o PowerShell grava essa linha em texto puro no histórico de comandos. Se isso já aconteceu, revogue a chave no painel do Google e gere outra.
+### Chave do Gemini: arquivo `.env` ou variável de ambiente
+
+A chave pode ser informada de duas formas:
+
+1. **Arquivo `.env`** na raiz do projeto, com a linha:
+   ```
+   GEMINI_API_KEY=sua-chave
+   ```
+   O chatbot lê o arquivo na partida, no terminal e na web, sem precisar de nenhum comando. O `.env` está no `.gitignore` e nunca é versionado.
+2. **Variável de ambiente** da sessão do terminal:
+   ```powershell
+   $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
+   ```
+   Use o `Read-Host`. Se a chave for escrita direto no comando (`$env:GEMINI_API_KEY = "..."`), o PowerShell grava essa linha em texto puro no histórico de comandos. Se isso já aconteceu, revogue a chave no painel do Google e gere outra.
+
+Se a chave estiver nos dois lugares, vale a variável de ambiente. Assim dá para testar outra chave sem editar o arquivo. Uma variável em branco não esconde o `.env`. Sem o arquivo, o chatbot usa só a variável de ambiente, como antes.
 
 A sessão termina com `sair`, Ctrl+Z seguido de Enter (fim da entrada) ou Ctrl+C. Ao terminar, o chatbot mostra onde gravou o TXT.
 
-Na partida, o chatbot confere a chave e chama `GET /v1/saude`. Se faltar a chave ou a API não responder, ele explica o que falta e termina com código 1, sem abrir sessão.
+Na partida, o chatbot confere a chave (do `.env` ou da sessão) e chama `GET /v1/saude`. Se faltar a chave ou a API não responder, ele explica o que falta e termina com código 1, sem abrir sessão.
 
 ## Interface web (Gradio)
 
@@ -35,8 +49,7 @@ Além do terminal, o chatbot roda numa página web no estilo WhatsApp: o histór
 # terminal 1: a API
 .venv\Scripts\python.exe -m catalogo_pecas servidor
 
-# terminal 2: a página
-$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
+# terminal 2: a página (a chave vem do .env ou da sessão)
 .venv\Scripts\python.exe -m chatbot_vendas.web      # abra http://127.0.0.1:7860
 ```
 
@@ -97,17 +110,20 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
   - a quantidade;
   - os alertas (`PRECO_AUSENTE`, `POSSIVEL_PRODUTO_DUPLICADO`).
 
-## Variáveis de ambiente
+## Variáveis de ambiente e arquivo `.env`
 
-| Variável | Obrigatória | Padrão |
-|---|---|---|
-| `GEMINI_API_KEY` | sim | — |
-| `CHATBOT_MODELO` | não | `gemini-3.5-flash-lite` |
-| `CATALOGO_API_URL` | não | `http://127.0.0.1:8000` |
-| `CHATBOT_SAIDA` | não | `saidas/chat` (relativa à raiz do projeto) |
-| `CHATBOT_WEB_PORTA` | não | `7860` (só na página web) |
+| Variável | Obrigatória | Padrão | Aceita no `.env` |
+|---|---|---|---|
+| `GEMINI_API_KEY` | sim | — | sim |
+| `CHATBOT_MODELO` | não | `gemini-3.5-flash-lite` | sim |
+| `CATALOGO_API_URL` | não | `http://127.0.0.1:8000` | sim |
+| `CHATBOT_SAIDA` | não | `saidas/chat` (relativa à raiz do projeto) | sim |
+| `CHATBOT_WEB_PORTA` | não | `7860` (só na página web) | não |
 
-A chave fica só na variável de ambiente da sessão do terminal. Ela nunca vai para arquivo, TXT ou mensagem de erro.
+- O `.env` fica na raiz do projeto (`chatbot_vendas/config.py`, `ARQUIVO_ENV`), e não na pasta de onde o comando é chamado.
+- A variável de ambiente da sessão prevalece sobre o `.env`, a menos que esteja em branco. Outras linhas do `.env` são ignoradas, e o arquivo não altera as variáveis da sessão.
+- Os valores são lidos literalmente: `${...}` não é expandido. Aspas, comentários (`#`) e o prefixo `export` são aceitos.
+- A chave fica só no `.env`, que não é versionado, ou na variável de ambiente da sessão. Ela nunca vai para arquivo versionado, TXT ou mensagem de erro.
 
 ## TXT da sessão
 
@@ -132,10 +148,10 @@ O TXT da sessão fica em `saidas/chat/ddmmaaaa_chat_{#}.txt`. O `{#}` é sequenc
 .venv\Scripts\python.exe -m pytest tests/chatbot          # sem rede: LLM simulada e API em processo
 ```
 
-O teste com o Gemini real fica fora da suíte padrão. Para rodá-lo, com a sua chave:
+O teste com o Gemini real fica fora da suíte padrão. Ele usa a chave do `.env` ou da sessão, mas só roda quando `CHATBOT_TESTE_LLM_REAL=1` está definida na sessão. Essa trava nunca é lida do `.env`, para que a suíte padrão não chame o Gemini por acidente.
 
 ```powershell
-$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"; $env:CHATBOT_TESTE_LLM_REAL = "1"
+$env:CHATBOT_TESTE_LLM_REAL = "1"     # e, sem .env: $env:GEMINI_API_KEY = Read-Host "Chave do Gemini"
 .venv\Scripts\python.exe -m pytest -m llm_real
 ```
 

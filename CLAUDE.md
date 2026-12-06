@@ -41,7 +41,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
   - fabricante e modelo: respondidas com os dados da API;
   - tipo de pergunta atendida: texto fixo;
   - fornecedor (Riosulense): configuração fixa do chatbot, apresentada como informação confirmada pelo usuário, e não como evidência da base.
-- LLM: Gemini (`gemini-3.5-flash-lite` ou outro que melhor atenda às necessidades do projeto). O modelo é configurável e não fica fixo no código. A chave (token) é lida de uma variável de ambiente da sessão do terminal e em hipótese alguma é versionada (ver "Regras de engenharia").
+- LLM: Gemini (`gemini-3.5-flash-lite` ou outro que melhor atenda às necessidades do projeto). O modelo é configurável e não fica fixo no código. A chave (token) é lida do arquivo `.env` da raiz do projeto ou de uma variável de ambiente da sessão do terminal, que prevalece sobre o `.env`, e em hipótese alguma é versionada (ver "Regras de engenharia").
 - Registro da sessão: um arquivo TXT por sessão, em `saidas/chat/`, com o nome `ddmmaaaa_chat_{#}.txt`. O `{#}` é sequencial no dia e começa em 1 (ex.: `20112026_chat_1.txt`).
   - Cada mensagem começa pela hora do envio e pelo autor: `[HH:MM:SS] Chatbot: …` ou `[HH:MM:SS] Usuário: …`.
   - O fim do arquivo traz a seção de pendências da sessão (dados ausentes, ambiguidades e itens para revisão humana), com o código do alerta e a evidência.
@@ -73,7 +73,7 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 - Essas regras valem para todo o desenvolvimento e a execução local: API, chatbot da v2 e testes.
 - Instalar dependências apenas quando um plano aprovado as exigir.
 - Sistema: Windows 11. Terminal principal: PowerShell 5.1 (Git Bash também disponível).
-- Stack: FastAPI, Uvicorn, Swagger (gerado pelo FastAPI), pytest para testes. Na v2: LLM Gemini, com a chave em variável de ambiente da sessão, e, opcionalmente, o servidor MCP `fipex`.
+- Stack: FastAPI, Uvicorn, Swagger (gerado pelo FastAPI), pytest para testes. Na v2: LLM Gemini, com a chave no `.env` (não versionado) ou em variável de ambiente da sessão, e, opcionalmente, o servidor MCP `fipex`.
 - Base de dados (modelo ER em `Documentacao/MER/modelo_ER_Proj_v1.png`):
   - `APLICACAO`: veículos (`FaixaAno`, `Motorizacao`, `Combustivel`, `DescricaoAplicacao`, `AnoInicioFabricacao`, `AnoFimFabricacao`).
   - `PRODUTO`: peças (inclui `PrecoProduto` e `QtdProduto`, a quantidade disponível).
@@ -88,9 +88,9 @@ Chatbot de vendas de peças de motores automotivos, que atende um pedido em ling
 .venv\Scripts\python.exe -m catalogo_pecas servidor       # API em http://127.0.0.1:8000/docs
 .venv\Scripts\python.exe -m catalogo_pecas auditoria      # relatório JSON e Excel em saidas/auditoria/
 .venv\Scripts\python.exe -m catalogo_pecas revisao <arquivo.xlsx>   # resumo da revisão manual
-.venv\Scripts\python.exe -m chatbot_vendas                # chatbot (API no ar e $env:GEMINI_API_KEY definida)
-.venv\Scripts\python.exe -m chatbot_vendas.web            # chatbot na web: http://127.0.0.1:7860 (API no ar e chave definida)
-.venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também CHATBOT_TESTE_LLM_REAL=1)
+.venv\Scripts\python.exe -m chatbot_vendas                # chatbot (API no ar; GEMINI_API_KEY no .env ou na sessão)
+.venv\Scripts\python.exe -m chatbot_vendas.web            # chatbot na web: http://127.0.0.1:7860 (API no ar e chave no .env ou na sessão)
+.venv\Scripts\python.exe -m pytest -m llm_real            # teste com o Gemini real (exige também $env:CHATBOT_TESTE_LLM_REAL=1 na sessão)
 ```
 
 Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalização, alertas, evidências, modelos), `servicos` (regras de negócio), `api` (rotas FastAPI), `auditoria` (invariantes, amostra, relatórios), `cli.py`. Chatbot em `chatbot_vendas/`: `fluxo` (máquina de estados), `realizar_pedido/` (`busca_pecas`, `carrinho` e `etapas`: a fase de pedido), `interpretacao` (Gemini), `conferencia`, `identificacao`, `compatibilidade`, `selecao` (P17), `api` (cliente HTTP), `mensagens`, `pendencias`, `registro`, `partida` (preparação comum), `__main__` (terminal), `web` (página Gradio); testes em `tests/chatbot/`. Documentação técnica em `docs/` (`api.md`, `dados.md`, `auditoria.md`, `pendencias.md`, `chatbot.md`).
@@ -152,7 +152,7 @@ Mapa do código: `catalogo_pecas/dados` (conexão e SQL), `dominio` (normalizaç
 - Testes com pytest, em `tests/`. Não dependem de rede. Usam o banco em modo leitura ou bases SQLite de teste criadas pelos próprios testes em diretório temporário.
 - Arquivos de saída (JSON, TXT e outros) são sempre gerados pelo código, nunca editados à mão.
 - Nenhuma dependência sem uso real.
-- Nenhum segredo ou credencial em código, arquivo versionado, TXT de sessão ou mensagem de erro. A chave da LLM fica só em variável de ambiente da sessão do terminal.
+- Nenhum segredo ou credencial em código, arquivo versionado, TXT de sessão ou mensagem de erro. A chave da LLM fica só no arquivo `.env` da raiz do projeto, listado no `.gitignore`, ou em variável de ambiente da sessão do terminal.
 
 ## Confiabilidade dos dados
 
@@ -220,4 +220,4 @@ Antes de declarar qualquer tarefa concluída:
 - Nunca versionar `.venv/`, `.claude/settings.local.json`, credenciais ou arquivos temporários.
 - `db_proj_final.db` é versionado e não é alterado por código. Qualquer mudança no banco só com autorização explícita.
 - `requirements.txt` é versionado e atualizado a cada mudança de dependência.
-- Nunca versionar a chave da LLM nem os TXT de sessão do chatbot, que ficam em `saidas/`, já listada no `.gitignore`.
+- Nunca versionar a chave da LLM (nem o `.env`, já listado no `.gitignore`) nem os TXT de sessão do chatbot, que ficam em `saidas/`, já listada no `.gitignore`.
