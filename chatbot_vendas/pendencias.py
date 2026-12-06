@@ -30,8 +30,10 @@ class Pendencias:
                 continue
             base = f"[REVISÃO] {alerta['codigo']}: {alerta.get('mensagem', '')}"
             evidencias = alerta.get("evidencias") or []
-            if not evidencias:
-                self._incluir(("REVISÃO", alerta["codigo"]), base)
+            if not evidencias:  # sem evidência, o contexto diz a que se refere (ex.: as aplicações sem peças)
+                aplicacoes = list((alerta.get("contexto") or {}).get("codigos_aplicacao") or [])
+                sufixo = f" | aplicações {', '.join(str(c) for c in aplicacoes)}" if aplicacoes else ""
+                self._incluir(("REVISÃO", alerta["codigo"], tuple(aplicacoes)), base + sufixo)
             for ev in evidencias:
                 chave = json.dumps(ev.get("chave"), ensure_ascii=False)
                 self._incluir(

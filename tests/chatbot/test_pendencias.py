@@ -49,3 +49,14 @@ def test_adicionar_deduplica_e_mantem_ordem():
     pendencias.adicionar("PEÇA NÃO ENCONTRADA", "válvulas: NISSAN SENTRA, 2016")
     assert pendencias.linhas() == ["[PEÇA NÃO ENCONTRADA] válvulas: NISSAN SENTRA, 2016",
                                    "[AMBIGUIDADE] 5 motores candidatos; escolha do usuário: 3"]
+
+
+def test_alerta_sem_evidencia_traz_as_aplicacoes_e_nao_se_funde_entre_veiculos():
+    """Revisão final: PECAS_NAO_ENCONTRADAS de dois veículos (sem evidência) eram uma linha só, sem o veículo."""
+    pendencias = Pendencias()
+    for codigos in ([34568, 34569], [13823]):
+        pendencias.registrar_resposta({"alertas": [{
+            "codigo": "PECAS_NAO_ENCONTRADAS", "severidade": "revisao", "mensagem": "Sem peças.", "evidencias": [],
+            "contexto": {"codigos_aplicacao": codigos}}]})
+    assert pendencias.linhas() == ["[REVISÃO] PECAS_NAO_ENCONTRADAS: Sem peças. | aplicações 34568, 34569",
+                                   "[REVISÃO] PECAS_NAO_ENCONTRADAS: Sem peças. | aplicações 13823"]
