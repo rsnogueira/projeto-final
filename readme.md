@@ -18,14 +18,14 @@ Trabalho apresentado ao curso [Inteligência Artificial Generativa & Large Langu
 O negócio que pretendemos implementar se trata de um *chatbot* para venda (ou melhor, da *pré-venda*) de peças para motor para revendedoras - peças estas tanto para motores automotivos, como para outros tipos de máquinas (ex: geradores elétricos à gasolina). Note que trata-se de um negócio do tipo *B2B*, ou seja: nosso cliente final não são pessoas físicas, mas sim lojas de varejo de autopeças. Donde as peças serem vendidas ou de forma unitária (ex: pistão para o VW Gol) ou em pacotes com múltiplas unidades. 
 De modo a facilitar, considere que forneceremos principalmente peças para motores automotivos.   
 
-O sistema não tem o objetivo de realizar as vendas propriamente ditas (o que envolveria controle de estoque, entregas, devoluções, etc), mas sim de apenas gerar um *pré-pedido* - quais peças o nosso cliente deseja para qual modelo de veículo/motorização, em qual quantidade, e qual o custo de tais peças. Uma vez que o cliente confirme o pedido, este é registrado tanto no formato  *json* - para fácil integração como outros sistemas - como em *markdown* - de modo a facilitar a consulta por parte dos vendedores da empresa. Posteriormente os vendedores consultam estes registros, e entram em contato com os clientes, finalizando então a venda.  
+O sistema não tem o objetivo de realizar as vendas propriamente ditas (o que envolveria controle de estoque, entregas, devoluções, etc), mas sim de apenas gerar um *pré-pedido* - quais peças o nosso cliente deseja para qual modelo de veículo/motorização, em qual quantidade, e qual o custo de tais peças. Uma vez que o cliente confirme o pedido, este é registrado tanto no formato  *json* - para fácil integração com outros sistemas - como em *markdown* - de modo a facilitar a consulta por parte dos vendedores da empresa. Posteriormente os vendedores consultam estes registros, e entram em contato com os clientes, finalizando então a venda.  
 
 #### EXEMPLO:
 - O nosso cliente deseja camisas de cilindro para a sua **NISSAN FRONTIER**, diesel, ano 2004. O motor do veículo dele é o **4.07 TCA SPRINT 2.8 12V L4 SOHC**. O sistema verifica se a peça existe no catálogo, tem preço atribuído, e tem quantidade em estoque (via API/Base de dados), antes de responder.   
 *(Nota: diferentes modelos de veículo, de diferentes fabricantes, podem utilizar o mesmo motor, e portanto, utilizarem as mesmas peças; por exemplo, o Jeep Renegade utiliza motores da Stellantis, que podem ser encontrados também no Fiat Toro).*
 
    
-O sistema foi programado em Python, utilizando o modelo (LLM) **Gemini** (*gemini-3.5-flash-lite*). Foram criadas duas interfaces para o sistema: o *chatbot* pode ser consultado em modo texto, ou **Gradio** (web). O chatbot realiza todas as consultas por meio de uma API que criamos, utilizando chamadas diretas (via Python), garantindo assim a eficiência das buscas ao modelo de dados. Não utilizamos MCP neste projeto.
+O sistema foi programado em Python, utilizando o modelo (LLM) **Gemini** (*gemini-3.5-flash-lite*). Foram criadas duas interfaces para o sistema: o *chatbot* pode ser consultado em modo texto, ou **Gradio** (web). O chatbot realiza todas as consultas por meio de uma API que criamos, utilizando chamadas diretas (via HTTP - API REST), garantindo assim a eficiência das buscas ao modelo de dados. Não utilizamos MCP neste projeto.
 
 #### Modelo de IA: 
 - A escolha foi feita pela Gemini (gemini-3.5-flash-lite) foi feito porque este modelo fala português coloquial muito bem, conseguindo separar com facilidade e alto índice de acerto os pedaços de informação que precisamos para realizar a busca via API. Por exemplo:
@@ -36,7 +36,7 @@ Não precisamos de um raciocínio sofisticado, pois todos os dados já estão na
 Outros concorrentes que poderiam ter sido utilizados seriam o *Claude Haiku*, que é muito inteligente para um modelo lite, mas tem custo por mensagem superior a outros modelos similares; Ou ainda, o GPT mini ou nano, que possuem ótimo custo, além de grande base instalada de clientes (o que, de certa forma, atesta sua confiabilidade).
 
 #### Persistência: 
-O sistema utiliza uma base relacional no formato **SQLite**, normalizada, que foi escolhido por ser fácil de ser embutida diretamente no projeto (além de ótima velocidade para usuário único). Tivemos que realizar alguns acertos de dados, então sugerimos se ater, nos testes, a buscar por peças do fabricante **NISSAN**, que estão bastante corretas.   
+O sistema utiliza uma base relacional no formato **SQLite**, normalizada, que foi escolhido por ser fácil de ser embutida diretamente no projeto (além de ótima velocidade para usuário único). Tivemos que realizar alguns acertos de dados, então reforçamos que o usuário se ater, nos testes, a buscar por peças do fabricante **NISSAN**, que estão bastante corretas. Modelos de outros fabricantes quase certamente irão incorrer em **erro** de "veículo não encontrado".   
 
 > A base de dados pode ser encontrada aqui:   
 **./Database/SQLite/db_proj_final.db**
@@ -83,7 +83,7 @@ python3.13 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-**Opcional:** para confirmar que está tudo certo, rode os testes automatizados. Eles rodam localmente (não utlizam rede).
+**Opcional:** para confirmar que está tudo certo, rode os testes automatizados. Eles rodam localmente (não utilizam rede).
 
 **Windows (PowerShell):**
 ```powershell
@@ -208,7 +208,7 @@ Aqui está uma lista de pesquisas que devem retornar peças (*o produto tem pre�
    - GUIA DE VALVULA ESC TIIDA 1.8 16V +0,20
    - VALVULA ADM NISSAN TIDA 18 16V
 
-- Veículo: Nissan **MARCH 1.0**, FLEX, motor	D4D HI-POWER 1.0 16V L4 SOHC
+- Veículo: Nissan **MARCH 1.0**, FLEX, motor D4D HI-POWER 1.0 16V L4 SOHC
    - GUIA DE VALVULA CLIO 1.0 16V FLEX +0,05
    - GUIA DE VALVULA CLIO 1.0 16V FLEX +0,20
    - VALVULA ADM CLIO/TWINGO D4F 10/12 L 16V
@@ -270,9 +270,9 @@ Conforme já foi dito, para cada solicitação de peça a LLM espera um formato 
 
 >  Quero uma **Bronzina** (*peça*) para o meu **Fox** (*modelo*) **1.0** (*motorização*) **2003** (*ano*) **FLEX**  (*Combustível*).
 
-O sistema, ao perceber a ausência de qualquer um destes dados, realiza perguntas adicionais, tentando chegar ao dado que realmente precisa (que é a motorização), para só então ser capaz de realizar a busca por peças.
+O sistema, ao perceber a ausência de dados importantes, realiza perguntas adicionais, tentando chegar ao dado que realmente precisa (que é a motorização), para só então ser capaz de realizar a busca por peças. Note que Apenas os dados **modelo**, **ano** e **peça desejada** são realmente obrigatórios. Motorização e combustível só são solcitados quando na base existe mais de uma opção de motorização possível.
 
-Caso seja fornecido uma entrada notadamente ilegal, como:
+Caso seja fornecido uma entrada notadamente ilegal (sem sentido ou ilógica), como:
 > Quero um sanduíche para o meu Poodle
 
 O sistema exibe uma mensagem de erro:
@@ -280,7 +280,7 @@ O sistema exibe uma mensagem de erro:
 
 O sistema se recusa a responder a quaisquer solicitações que não sejam referentes à busca de peças.
 
-Caso seja pedida um veículo válido, mas não existente na base de dados (por exemplo):
+Caso seja pedido um veículo válido, mas não existente na base de dados (por exemplo):
 >Quero um virabrequim  para o meu Fusca 1978
 
 O sistema responde:
@@ -289,8 +289,12 @@ O sistema responde:
 Caso seja pedida uma peça inexistente para um veículo válido, por exemplo:
 >Quero um sanduíche para o meu Nissan March 1.0 2011 FLEX
 
-O sistema não tem como verificar a peça antes de tentar obter a motorização. Ao selecionar um motor, dentre as opções oferecidas, só então o sistema vai verificar a existência peça, e, ao não encontrá-la, vai informar o erro; exemplo:
+O sistema não tem como verificar a peça antes de tentar obter a motorização. Ao selecionar um motor, dentre as opções oferecidas, só então o sistema vai verificar a existência da peça, e, ao não encontrá-la, vai informar o erro; exemplo:
 >Não encontramos sanduíche para NISSAN MARCH, 2011, motor D4D HI-POWER 1.0 16V L4 SOHC, FLEX.
+
+### Limitações e Próximos Passos.
+- O sistema não "lembra" o último veículo selecionado, caso se deseje adicionar ao pedido mais peças para o mesmo veículo. Isso deveria ser melhorado numa versão posterior.
+- Dicionário de Sinônimos: Muitas peças que estão na base possuem nomes alternativos. Exemplo: a peça "sonda lambda" também é conhecida por: "sensor de oxigênio" ou "Sensor HEGO", entre outros. Uma tabela, ou mesmo um RAG contendo estes sinônimos, poderia ser implementado numa versão futura.
 
 ---
 
