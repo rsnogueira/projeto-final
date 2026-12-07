@@ -25,9 +25,18 @@ O sistema não tem o objetivo de realizar as vendas propriamente ditas (o que en
 *(Nota: diferentes modelos de veículo, de diferentes fabricantes, podem utilizar o mesmo motor, e portanto, utilizarem as mesmas peças; por exemplo, o Jeep Renegade utiliza motores da Stellantis, que podem ser encontrados também no Fiat Toro).*
 
    
-O sistema foi programado em Python, utilizando o modelo (LLM) **Gemini** (*gemini-3.5-flash-lite*). Foram criadas duas interfaces para o sistema: o *chatbot* pode ser consultado em modo texto, ou **Gradio** (web). O chatbot realiza todas as consultas por meio de uma API que criamos, utilizando **MCP**, garantindo assim a eficiência das buscas ao modelo de dados.
+O sistema foi programado em Python, utilizando o modelo (LLM) **Gemini** (*gemini-3.5-flash-lite*). Foram criadas duas interfaces para o sistema: o *chatbot* pode ser consultado em modo texto, ou **Gradio** (web). O chatbot realiza todas as consultas por meio de uma API que criamos, utilizando chamadas diretas (via Python), garantindo assim a eficiência das buscas ao modelo de dados. Não utilizamos MCP neste projeto.
 
-Quanto à persistência: nosso sistema utiliza uma base relacional no formato **SQLite**, normalizada, que foi escolhido por ser fácil de ser embutida diretamente no projeto (além de ótima velocidade para usuário único). Tivemos que realizar alguns acertos de dados, então sugerimos se ater, nos testes, a buscar por peças do fabricante **NISSAN**, que estão bastante corretas.   
+#### Modelo de IA: 
+- A escolha foi feita pela Gemini (gemini-3.5-flash-lite) foi feito porque este modelo fala português coloquial muito bem, conseguindo separar com facilidade os pedaços de informação que precisamos para realizar a busca via API. Por exemplo:
+>  Quero uma **Bronzina** (*peça*) para o meu **Fox** (*modelo*) **1.0** (*motorização*) **2003** (*ano*) **FLEX**  (*Combustível*).
+
+Não precisamos de um raciocínio sofisticado, pois todos os dados já estão na base; precisamos de uma geração JSON consistente e de qualidade para a saída e chamadas à API; além disso, baixa latência e baixo custo por mensagem. E este modelo *lite* nos pareceu adequado.
+
+Outros concorrentes que poderiam ter sido utilizados seriam o *Claude Haiku*, que é muito inteligente para um modelo lite, mas tem custo por mensagem superior a outros modelos *lite*; Ou ainda, o GPT mini ou nano, que possuem ótimo custo, além de grande base instalada de clientes (o que, de certa forma, atesta sua confiabilidade).
+
+#### Persistência: 
+O sistema utiliza uma base relacional no formato **SQLite**, normalizada, que foi escolhido por ser fácil de ser embutida diretamente no projeto (além de ótima velocidade para usuário único). Tivemos que realizar alguns acertos de dados, então sugerimos se ater, nos testes, a buscar por peças do fabricante **NISSAN**, que estão bastante corretas.   
 
 > A base de dados pode ser encontrada aqui:   
 **./Database/SQLite/db_proj_final.db**
@@ -255,6 +264,33 @@ Por exemplo, caso o cliente Gustavo Santos, tel 21 99669-6969, solicite, para um
 
 ### Total do pedido: R$ 141,14
 ```
+
+### Validação 
+Conforme já foi dito, cada solcitaçã de peça utiliza um formato mais ou menos padrão, assim:
+
+>  Quero uma **Bronzina** (*peça*) para o meu **Fox** (*modelo*) **1.0** (*motorização*) **2003** (*ano*) **FLEX**  (*Combustível*).
+
+O sistema, ao perceber a ausência de qualquer um destes dados, realiza perguntas adicionais, tentando chegar ao dado que realmente precisa (que é a motorização), para só então ser capaz de realizar a busca por peças.
+
+Caso seja fornecido uma entrada notadamente ilegal, como:
+> Quero um sanduíche para o meu Poodle
+
+O sistema exibe uma mensagem de erro:
+>Desculpe. Sou um assistente especializado em informações sobre peças de motor automotivo.
+
+O sistema se recusa a responder a quaisquer solicitações que não sejam referentes à busca de peças.
+
+Caso seja pedida um veículo válido, mas não existente na base de dados (por exemplo):
+>Quero um virabrequim  para o meu Fusca 1978
+
+O sistema responde:
+>Não encontramos este veículo na base FUSCA, 1978; certifique-se de que os dados estão corretos.
+
+Caso seja pedida uma peça inexistente para um veículo válido, por exemplo:
+>Quero um sanduíche para o meu Nissan March 1.0 2011 FLEX
+
+O sistema não tem como verificar a peça antes de tentar obter o motor. Ao selecionar um motor, ele só então vai verificar a peça, e, ao não encontrá-la, vai informar o erro; exemplo:
+>Não encontramos sanduíche para NISSAN MARCH, 2011, motor D4D HI-POWER 1.0 16V L4 SOHC, FLEX.
 
 ---
 
