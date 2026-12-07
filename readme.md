@@ -6,7 +6,7 @@
 
 ---
 
-Trabalho apresentado ao curso [BI MASTER](https://ica.puc-rio.ai/bi-master) como pré-requisito para conclusão de curso e obtenção de crédito na disciplina "Projetos de Sistemas Inteligentes de Apoio à Decisão".
+Trabalho apresentado ao curso [Inteligência Artificial Generativa & Large Language Models](https://ica.ele.puc-rio.br/cursos/ia-generativa-large-language-models/) como pré-requisito para conclusão de curso e obtenção de crédito na disciplina "PROJ 2025.2".
 
 - [Link para o código](https://github.com/rsnogueira/projeto-final).
 
@@ -28,12 +28,12 @@ O sistema não tem o objetivo de realizar as vendas propriamente ditas (o que en
 O sistema foi programado em Python, utilizando o modelo (LLM) **Gemini** (*gemini-3.5-flash-lite*). Foram criadas duas interfaces para o sistema: o *chatbot* pode ser consultado em modo texto, ou **Gradio** (web). O chatbot realiza todas as consultas por meio de uma API que criamos, utilizando chamadas diretas (via Python), garantindo assim a eficiência das buscas ao modelo de dados. Não utilizamos MCP neste projeto.
 
 #### Modelo de IA: 
-- A escolha foi feita pela Gemini (gemini-3.5-flash-lite) foi feito porque este modelo fala português coloquial muito bem, conseguindo separar com facilidade os pedaços de informação que precisamos para realizar a busca via API. Por exemplo:
+- A escolha foi feita pela Gemini (gemini-3.5-flash-lite) foi feito porque este modelo fala português coloquial muito bem, conseguindo separar com facilidade e alto índice de acerto os pedaços de informação que precisamos para realizar a busca via API. Por exemplo:
 >  Quero uma **Bronzina** (*peça*) para o meu **Fox** (*modelo*) **1.0** (*motorização*) **2003** (*ano*) **FLEX**  (*Combustível*).
 
-Não precisamos de um raciocínio sofisticado, pois todos os dados já estão na base; precisamos de uma geração JSON consistente e de qualidade para a saída e chamadas à API; além disso, baixa latência e baixo custo por mensagem. E este modelo *lite* nos pareceu adequado.
+Não precisamos de um raciocínio sofisticado, pois todos os dados já estão na base; precisamos também de uma geração JSON consistente e de qualidade para a saída e chamadas à API; além disso, precisamos de baixa latência, alta disponibilidade, e baixo custo por mensagem. E este modelo *lite* nos pareceu atender a todos estes requisitos.
 
-Outros concorrentes que poderiam ter sido utilizados seriam o *Claude Haiku*, que é muito inteligente para um modelo lite, mas tem custo por mensagem superior a outros modelos *lite*; Ou ainda, o GPT mini ou nano, que possuem ótimo custo, além de grande base instalada de clientes (o que, de certa forma, atesta sua confiabilidade).
+Outros concorrentes que poderiam ter sido utilizados seriam o *Claude Haiku*, que é muito inteligente para um modelo lite, mas tem custo por mensagem superior a outros modelos similares; Ou ainda, o GPT mini ou nano, que possuem ótimo custo, além de grande base instalada de clientes (o que, de certa forma, atesta sua confiabilidade).
 
 #### Persistência: 
 O sistema utiliza uma base relacional no formato **SQLite**, normalizada, que foi escolhido por ser fácil de ser embutida diretamente no projeto (além de ótima velocidade para usuário único). Tivemos que realizar alguns acertos de dados, então sugerimos se ater, nos testes, a buscar por peças do fabricante **NISSAN**, que estão bastante corretas.   
@@ -240,13 +240,13 @@ Ao finalizar com sucesso um pré-pedido, os arquivos serão gravados em  `saidas
 | `ddmmaaaa_chat_N_pedido_M.json` | Pedido confirmado, com evidências, para integração com outros sistemas |
 | `ddmmaaaa_chat_N_pedido_M.md` | O mesmo pedido em versão legível, para os vendedores |
 
-Por exemplo, caso o cliente Gustavo Santos, tel 21 99669-6969, solicite, para uma NISSAN FRONTIER, ano 2003, duas peças específicas, a saída será como esta:
+Por exemplo, caso o cliente Gustavo Santos, tel 21 99669-6969, solicite, para uma NISSAN FRONTIER, ano 2003, duas peças específicas, a saída para os vendedores (*markdown*) será como esta aqui:
 ```
 ## Pedido feito em 07/12/2026, às 11:42:29
 
 ### Cliente
  Nome: Gustavo Santos   
- Telefone: 21 985093467   
+ Telefone: 21 996696969  
 
 ### Itens do Pedido
 1. Veículo: **NISSAN FRONTIER, 2003**   
@@ -266,7 +266,7 @@ Por exemplo, caso o cliente Gustavo Santos, tel 21 99669-6969, solicite, para um
 ```
 
 ### Validação 
-Conforme já foi dito, cada solcitaçã de peça utiliza um formato mais ou menos padrão, assim:
+Conforme já foi dito, para cada solicitação de peça a LLM espera um formato mais ou menos padrão, que inclui as informações necessárias, por exemplo:
 
 >  Quero uma **Bronzina** (*peça*) para o meu **Fox** (*modelo*) **1.0** (*motorização*) **2003** (*ano*) **FLEX**  (*Combustível*).
 
@@ -289,7 +289,7 @@ O sistema responde:
 Caso seja pedida uma peça inexistente para um veículo válido, por exemplo:
 >Quero um sanduíche para o meu Nissan March 1.0 2011 FLEX
 
-O sistema não tem como verificar a peça antes de tentar obter o motor. Ao selecionar um motor, ele só então vai verificar a peça, e, ao não encontrá-la, vai informar o erro; exemplo:
+O sistema não tem como verificar a peça antes de tentar obter a motorização. Ao selecionar um motor, dentre as opções oferecidas, só então o sistema vai verificar a existência peça, e, ao não encontrá-la, vai informar o erro; exemplo:
 >Não encontramos sanduíche para NISSAN MARCH, 2011, motor D4D HI-POWER 1.0 16V L4 SOHC, FLEX.
 
 ---
@@ -300,4 +300,4 @@ Matrículas:
 
 Pontifícia Universidade Católica do Rio de Janeiro
 
-Curso de Pós Graduação *Business Intelligence Master*
+Curso de Pós Graduação [Inteligência Artificial Generativa & Large Language Models](https://ica.ele.puc-rio.br/cursos/ia-generativa-large-language-models/)
