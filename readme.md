@@ -1,6 +1,6 @@
 # Projeto Final - Chatbot para orçamento de peças de motor automotivo
 
-#### Alunos: [Gustavo Santos](https://github.com/gugahhb) e [Rafael Nogueira](https://github.com/rsnogueira)
+#### Alunos: [Gustavo Santos](https://github.com/gugahh) e [Rafael Nogueira](https://github.com/rsnogueira)
 #### Orientadora: [Evelyn Batista](https://github.com/evysb)
 
 
