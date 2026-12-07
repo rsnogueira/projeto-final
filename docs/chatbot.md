@@ -120,6 +120,13 @@ Depois da M10, o chatbot busca as peças do veículo com `POST /v1/veiculos/peca
   - os alertas (`PRECO_AUSENTE`, `POSSIVEL_PRODUTO_DUPLICADO`).
 
   O pedido traz também a `moeda` e o `total_pedido`. Os valores ficam em texto decimal exato, para que os totais possam ser recalculados.
+- **Pedido para os vendedores:** ao lado do JSON, com o mesmo nome e a extensão `.md` (`…_pedido_{k}.md`), uma versão legível do mesmo pedido, montada a partir do mesmo dicionário do JSON (`realizar_pedido/pedido_md.py`). Por exceção aprovada pelo usuário (2026-12-07), o MD traz o **nome e o telefone** do cliente; o JSON continua sem eles. Contém:
+  - o título com a data e a hora da confirmação (`## Pedido feito em 06/12/2026, às 20:14:20`);
+  - o cliente: nome e telefone (DDD, espaço e número; `(não informado)` se faltar);
+  - os itens numerados: `Veículo: **NISSAN FRONTIER, 2004**`, `motor: {motorização}, {combustível}` (a parte ausente é omitida), `Item: =={descrição}== ({número})`, a quantidade (`3` ou `2 conjuntos de 2 peças`), `Valor unitário` ou `Valor do conjunto`, o `Total` do item e, quando o item exige revisão humana, `Revisão: {mensagem} ({código}); …` com os alertas `revisao` do veículo e da peça;
+  - `### Total do pedido: R$ …`.
+
+  Os dois arquivos são gravados juntos, em UTF-8 e sem sobrescrever: se um deles já existir, nenhum é gravado, a rodada volta atrás (M22) e a falha vai para as pendências. Desenho em `docs/superpowers/specs/2026-12-07-pedido-md-design.md`.
 
 ## Variáveis de ambiente e arquivo `.env`
 
@@ -204,7 +211,7 @@ $env:CHATBOT_TESTE_LLM_REAL = "1"     # e, sem .env: $env:GEMINI_API_KEY = Read-
 - Os testes conferem que a chave não vai para o TXT nem para a saída do terminal.
 
 **Responsabilidade do operador** (pendências em `docs/pendencias.md`)
-- Por quanto tempo guardar os TXT com dados pessoais (P18).
+- Por quanto tempo guardar os TXT de sessão e os MD de pedido, que têm dados pessoais (P18).
 - Os termos de uso de dados do plano do Gemini (P19).
 - Autenticação antes de expor a API fora de `127.0.0.1` (P20).
 
@@ -215,6 +222,7 @@ $env:CHATBOT_TESTE_LLM_REAL = "1"     # e, sem .env: $env:GEMINI_API_KEY = Read-
 | `fluxo.py` | Máquina de estados `Conversa`: identificação, triagem, perguntas aceitáveis, coleta, busca, listas, tentativas e pendências. |
 | `realizar_pedido/busca_pecas.py` | Seleção das peças do veículo (tipo, detalhe, exato) e pares `#NAC_`. |
 | `realizar_pedido/carrinho.py` | Itens do pedido, quantidade, comandos de ajuste, linhas da M30 (com valores e total) e JSON do pedido. |
+| `realizar_pedido/pedido_md.py` | Pedido confirmado em Markdown para os vendedores (com nome e telefone), a partir do dicionário do JSON. |
 | `realizar_pedido/preco.py` | Preço da opção (unidade ou conjunto, pela `QtdEmbalagem`), texto em reais e quantidades em conjuntos. |
 | `realizar_pedido/etapas.py` | Estados do pedido (mixin `EtapasPedido` da `Conversa`). |
 | `interpretacao.py` | Esquema `Interpretacao` (Pydantic), `PROMPT_SISTEMA` e `InterpretadorGemini` (google-genai). |
