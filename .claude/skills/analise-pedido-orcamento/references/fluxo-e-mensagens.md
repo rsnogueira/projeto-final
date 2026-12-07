@@ -113,7 +113,7 @@ A LLM não tem ferramentas e nunca escreve a resposta. Por isso, uma tentativa d
 - **Nome:** qualquer texto não vazio que não seja só número.
 - **Telefone:** depois de remover tudo o que não é dígito, deve sobrar **10 ou 11 dígitos** (DDD e número).
 - Faltando algum dos dois, peça de novo só o que faltou: `Poderia, por favor, me informar o seu telefone?`. Se o telefone for inválido, use a M21.
-- Esta etapa é tratada pelo código, sem LLM e sem FIPE. Nome e telefone ficam só no TXT da sessão.
+- Esta etapa é tratada pelo código, sem LLM e sem FIPE. Nome e telefone ficam só no TXT da sessão e no MD do pedido confirmado (exceção aprovada pelo usuário em 2026-12-07).
 
 ## Triagem (etapa 2)
 
