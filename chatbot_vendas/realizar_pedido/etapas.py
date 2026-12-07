@@ -31,6 +31,7 @@ from chatbot_vendas.realizar_pedido.carrinho import (
     interpretar_ajustes,
     interpretar_quantidade,
 )
+from chatbot_vendas.realizar_pedido.pedido_md import pedido_em_markdown
 from chatbot_vendas.realizar_pedido.preco import PrecoVenda, descrever_quantidade, preco_da_opcao, reais
 from chatbot_vendas.texto import normalizar
 
@@ -70,6 +71,8 @@ class EtapasPedido:
     pendencias: "Pendencias"
     registro: "Registro"
     _api: "ClienteApi"
+    _nome: str | None  # só para o MD do pedido (exceção do usuário, 2026-12-07)
+    _telefone: str | None
     _pendente: str | None
     _tentativas: int
     _fila: list
@@ -446,17 +449,29 @@ class EtapasPedido:
         return self._validar()
 
     def _confirmar(self) -> list[str]:
-        """Grava o JSON do pedido (nunca sobrescreve) e zera o carrinho."""
+        """Grava o JSON do pedido e, ao lado, o MD para os vendedores (nunca sobrescreve: se um dos dois já existir,
+        nenhum é gravado) e zera o carrinho. Só o MD traz nome e telefone (exceção do usuário, 2026-12-07)."""
         caminho = self.registro.caminho
         assert caminho is not None
         self._pedidos_gravados += 1
         numero = self._pedidos_gravados
         arquivo = caminho.with_name(f"{caminho.stem}_pedido_{numero}.json")
+        arquivo_md = arquivo.with_suffix(".md")
         dados = self._carrinho.para_json(caminho.name, numero, self.registro.agora().isoformat(timespec="seconds"))
+        texto_json = json.dumps(dados, ensure_ascii=False, indent=2)
+        texto_md = pedido_em_markdown(dados, self._nome, self._telefone)
         with arquivo.open("x", encoding="utf-8") as saida:
-            json.dump(dados, saida, ensure_ascii=False, indent=2)
+            try:
+                saida_md = arquivo_md.open("x", encoding="utf-8")
+            except BaseException:
+                saida.close()
+                arquivo.unlink()
+                raise
+            with saida_md:
+                saida.write(texto_json)
+                saida_md.write(texto_md)
         total = len(self._carrinho.itens)
-        self.pendencias.adicionar("INFORMATIVA", f"pedido {numero} confirmado: {arquivo.name} "
+        self.pendencias.adicionar("INFORMATIVA", f"pedido {numero} confirmado: {arquivo.name} e {arquivo_md.name} "
                                                  f"({total} {'item' if total == 1 else 'itens'})")
         self._carrinho = Carrinho()
         self._liberar()

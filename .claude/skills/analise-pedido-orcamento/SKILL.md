@@ -18,7 +18,7 @@ O `CLAUDE.md` do repositório prevalece sobre esta skill em caso de conflito.
 - **O motor só está identificado quando a API deixa exatamente um candidato.** Escolher o motor "mais provável" leva à peça errada, e o erro só aparece quando o cliente tenta montar a peça. Com mais de um candidato, pergunte.
 - **Ausente é `null` e vira pendência.** Um dado faltando é informação para a revisão humana. Nunca troque por zero, texto vazio ou suposição.
 - **A LLM interpreta, o código decide.** No chatbot, a LLM só faz a triagem e extrai os dados do pedido em saída estruturada. O código conduz o fluxo, chama a API e responde com as mensagens fixas. Isso deixa o fluxo determinístico e testável e impede que um valor sem evidência chegue ao usuário.
-- **Dados pessoais ficam fora da LLM e da FIPE.** Nome e telefone são tratados pelo código e só aparecem no TXT da sessão, que não é versionado.
+- **Dados pessoais ficam fora da LLM e da FIPE.** Nome e telefone são tratados pelo código e só aparecem no TXT da sessão e no MD do pedido confirmado, que é feito para os vendedores (exceção aprovada pelo usuário em 2026-12-07). Nenhum dos dois é versionado, e o JSON do pedido não traz esses dados.
 - **As mensagens do catálogo são usadas literalmente.** O requisito fixa os textos. Improvisar outra frase quebra os testes do chatbot e a comparação com o requisito. Os textos estão em `references/fluxo-e-mensagens.md`.
 
 ## Alcance (v3, fase `realizar_pedido`)
@@ -53,7 +53,7 @@ Os códigos M1 a M45 são as mensagens fixas de `references/fluxo-e-mensagens.md
    - Ao escolher, confira primeiro o preço (seção "Preço" da referência): sem preço confiável → M44, e a peça não entra.
    - Cada item incluído recebe a M39, com o preço e o total do item. Sem mais peças na fila, M28. Uma peça nova reaproveita o veículo; outro veículo volta à etapa 5 e **mantém o pedido**.
    - Antes de incluir, confira o disponível (seção "Estoque (QtdProduto)" da referência): 0 → M41; menor que o pedido → M40; na lista, a linha sem estoque leva " — sem estoque".
-   - Ao fechar: o próximo veículo pendente (M19), ou a M30 com os itens, os valores e o total do pedido. "Não" leva à M32 (ajuste, e a M30 volta recalculada); "sim" confirma (M31) e grava o JSON do pedido.
+   - Ao fechar: o próximo veículo pendente (M19), ou a M30 com os itens, os valores e o total do pedido. "Não" leva à M32 (ajuste, e a M30 volta recalculada); "sim" confirma (M31) e grava o JSON do pedido e, ao lado, o MD para os vendedores (ver `references/registro-sessao.md`).
    - Motor e combustível não passam de um veículo para outro.
 
 Falha técnica (API fora do ar, erro HTTP, falha da LLM): M22, com registro nas pendências. Nunca responda de memória.

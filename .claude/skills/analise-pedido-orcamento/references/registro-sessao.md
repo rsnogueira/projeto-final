@@ -56,6 +56,35 @@ Na confirmação (M31), o código grava `saidas/chat/{nome do TXT sem .txt}_pedi
   - `estoque`: o código do par que tem o disponível e a sua `quantidade_disponivel` (`PRODUTO.QtdProduto`), com evidência;
   - os `alertas` dos produtos do item e `revisao_humana`, que considera também os alertas do veículo.
 
+## MD do pedido para os vendedores
+
+Junto com o JSON, o código grava `{mesmo nome}_pedido_{k}.md`, uma versão legível do mesmo pedido para os vendedores revisarem. O texto é montado a partir do mesmo conteúdo do JSON, para que os itens e os totais sejam os mesmos. Por exceção aprovada pelo usuário (2026-12-07), o MD **traz o nome e o telefone** do cliente. Os dois arquivos são gravados juntos e nunca sobrescrevem outro arquivo: se um deles já existir, nenhum é gravado e a falha vai para as pendências.
+
+```
+## Pedido feito em 06/12/2026, às 20:14:20
+
+### Cliente
+ Nome: Ana Exemplo   
+ Telefone: 11 900000000   
+
+### Itens do Pedido
+1. Veículo: **NISSAN FRONTIER, 2004**   
+   motor: 4.07 TCA SPRINT 2.8 12V L4 SOHC, DIESEL   
+   Item: ==GUIA DE VALVULA MWM SPRINT 4.07/6.07 +0,50== (11.785.580)   
+   Quantidade: 1 conjunto de 24 peças   
+   Valor do conjunto: R$ 9,57   
+   Total: R$ 9,57   
+   Revisão: {mensagem do alerta} ({código})   
+
+### Total do pedido: R$ 9,57
+```
+
+- A quantidade é `3` para a venda por unidade, com `Valor unitário`, ou `2 conjuntos de 2 peças`, com `Valor do conjunto`.
+- No `motor:`, a parte ausente é omitida.
+- A linha `Revisão:` só aparece quando o item exige revisão humana. Ela traz os alertas `revisao` do veículo e da peça.
+
+## Pendências e alertas da API
+
 A seção precisa conter **todo** alerta de severidade `revisao` das respostas da API usadas na sessão. A validação do CLAUDE.md confere essa consistência.
 
 ## Exemplo (fictício)

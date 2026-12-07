@@ -88,7 +88,41 @@ def test_pedido_completo(nova_conversa, transporte_api, tmp_path):
     assert "Ana" not in bruto and "90000" not in bruto
     caminho = conversa.encerrar()
     conferir_revisao_no_txt(transporte_api, caminho)
-    assert "[INFORMATIVA] pedido 1 confirmado: 21112026_chat_1_pedido_1.json (1 item)" in caminho.read_text(encoding="utf-8-sig")
+    assert "[INFORMATIVA] pedido 1 confirmado: 21112026_chat_1_pedido_1.json e 21112026_chat_1_pedido_1.md (1 item)" in caminho.read_text(encoding="utf-8-sig")
+
+
+def test_pedido_confirmado_gera_o_md_para_os_vendedores(nova_conversa, tmp_path):
+    conversa = _livina_com_um_item(nova_conversa)
+    conversa.responder("não")
+    conversa.responder("sim")
+    md = (tmp_path / "chat" / "21112026_chat_1_pedido_1.md").read_text(encoding="utf-8")
+    dados = json.loads((tmp_path / "chat" / "21112026_chat_1_pedido_1.json").read_text(encoding="utf-8"))
+    assert md == (
+        "## Pedido feito em 21/11/2026, às 10:00:00\n\n"
+        "### Cliente\n Nome: Ana Exemplo   \n Telefone: 11 900000000   \n\n"
+        "### Itens do Pedido\n"
+        "1. Veículo: **NISSAN LIVINA, 2013**   \n"
+        "   motor: MR18DE 1.8 16V L4 DOHC, FLEX   \n"
+        "   Item: ==VALVULA ESC NISSAN TIDA 18 16V== (54.485.0071)   \n"
+        "   Quantidade: 2 conjuntos de 8 peças   \n"
+        "   Valor do conjunto: R$ 49,27   \n"
+        "   Total: R$ 98,54   \n\n"
+        "### Total do pedido: R$ 98,54\n")
+    assert dados["total_pedido"] == "98.54"
+    pendencias = _pendencias(conversa)
+    assert any("21112026_chat_1_pedido_1.md" in linha for linha in pendencias)
+
+
+def test_md_existente_nao_e_sobrescrito(nova_conversa, tmp_path):
+    conversa = _livina_com_um_item(nova_conversa)
+    conversa.responder("não")
+    existente = tmp_path / "chat" / "21112026_chat_1_pedido_1.md"
+    existente.write_text("outro", encoding="utf-8")
+    assert conversa.responder("sim") == [M["M22"]]  # falha técnica: a rodada volta atrás
+    assert conversa.estado == "VALIDACAO"
+    assert existente.read_text(encoding="utf-8") == "outro"
+    assert not (tmp_path / "chat" / "21112026_chat_1_pedido_1.json").exists()  # nada gravado pela metade
+    assert any("[FALHA] FileExistsError" in linha for linha in _pendencias(conversa))
 
 
 def test_escolha_direta_quando_tudo_casa(nova_conversa):
@@ -225,8 +259,9 @@ def test_segundo_pedido_na_sessao(nova_conversa, tmp_path):
     assert conversa.responder("1") == [m39(GUIA_ADM_STD, 1), M28]
     assert conversa.responder("não") == [m30(item(1, VEICULO_LIVINA, GUIA_ADM_STD, 1))]
     assert conversa.responder("sim") == [M["M31"]]
-    assert sorted(p.name for p in (tmp_path / "chat").glob("*_pedido_*.json")) == [
-        "21112026_chat_1_pedido_1.json", "21112026_chat_1_pedido_2.json"]
+    assert sorted(p.name for p in (tmp_path / "chat").glob("*_pedido_*")) == [
+        "21112026_chat_1_pedido_1.json", "21112026_chat_1_pedido_1.md",
+        "21112026_chat_1_pedido_2.json", "21112026_chat_1_pedido_2.md"]
 
 
 # --- tentativas inválidas e respostas especiais -------------------------------------------------------------------
