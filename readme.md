@@ -1,72 +1,266 @@
-<!-- antes de enviar a versão final, solicitamos que todos os comentários, colocados para orientação ao aluno, sejam removidos do arquivo -->
-# Título do Trabalho
+# Projeto Final - Chatbot para orçamento de peças de motor automotivo
 
-#### Aluno: [Nome Sobrenome](https://github.com/link_do_github)
-#### Orientadora: [Nome Sobrenome](https://github.com/link_do_github) e [Nome Sobrenome](https://github.com/link_do_github).
-#### Co-orientador(/a/es/as): [Nome Sobrenome](https://github.com/link_do_github) e [Nome Sobrenome](https://github.com/link_do_github). <!-- caso não aplicável, remover esta linha -->
+#### Alunos: [Gustavo Santos](https://github.com/gugahhb) e [Rafael Nogueira](https://github.com/rsnogueira)
+#### Orientadora: [Evelyn Batista](https://github.com/evysb)
+
 
 ---
 
 Trabalho apresentado ao curso [BI MASTER](https://ica.puc-rio.ai/bi-master) como pré-requisito para conclusão de curso e obtenção de crédito na disciplina "Projetos de Sistemas Inteligentes de Apoio à Decisão".
 
-<!-- para os links a seguir, caso os arquivos estejam no mesmo repositório que este README, não há necessidade de incluir o link completo: basta incluir o nome do arquivo, com extensão, que o GitHub completa o link corretamente -->
-- [Link para o código](https://github.com/link_do_repositorio). <!-- caso não aplicável, remover esta linha -->
+- [Link para o código](https://github.com/rsnogueira/projeto-final).
 
-- [Link para a monografia](https://link_da_monografia.com). <!-- caso não aplicável, remover esta linha -->
-
-- Trabalhos relacionados: <!-- caso não aplicável, remover estas linhas -->
-    - [Nome do Trabalho 1](https://link_do_trabalho.com).
-    - [Nome do Trabalho 2](https://link_do_trabalho.com).
 
 ---
 
 ### Resumo
 
-<!-- trocar o texto abaixo pelo resumo do trabalho, em português -->
+O negócio que pretendemos implementar se trata da venda (ou melhor, da *pré-venda*) de peças para motor para revendedoras - peças estas tanto para motores automotivos, como para outros tipos de máquinas (ex: geradores elétricos à gasolina). Note que trata-se de um negócio do tipo *B2B*, ou seja: nosso cliente final não são pessoas físicas, mas sim lojas de varejo de autopeças. Donde as peças serem vendidas ou de forma unitária (ex: pistão para o VW Gol) ou em pacotes com múltiplas unidades. 
+De modo a facilitar, considere que forneceremos principalmente peças para motores automotivos.   
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin pulvinar nisl vestibulum tortor fringilla, eget imperdiet neque condimentum. Proin vitae augue in nulla vehicula porttitor sit amet quis sapien. Nam rutrum mollis ligula, et semper justo maximus accumsan. Integer scelerisque egestas arcu, ac laoreet odio aliquet at. Sed sed bibendum dolor. Vestibulum commodo sodales erat, ut placerat nulla vulputate eu. In hac habitasse platea dictumst. Cras interdum bibendum sapien a vehicula.
+O sistema não tem o objetivo de realizar as vendas propriamente ditas (o que envolveria controle de estoque, entregas, devoluções, etc), mas sim de apenas gerar um *pré-pedido* - quais peças o nosso cliente deseja para qual modelo de veículo/motorização, em qual quantidade, e qual o custo de tais peças. Uma vez que o cliente confirme o pedido, este é registrado tanto no formato  *json* - para fácil integração como outros sistemas - como em *markdown* - de modo a facilitar a consulta por parte dos vendedores da empresa. Posteriormente os vendedores consultam estes registros, e entram em contato com os clientes, finalizando então a venda.  
 
-Proin feugiat nulla sem. Phasellus consequat tellus a ex aliquet, quis convallis turpis blandit. Quisque auctor condimentum justo vitae pulvinar. Donec in dictum purus. Vivamus vitae aliquam ligula, at suscipit ipsum. Quisque in dolor auctor tortor facilisis maximus. Donec dapibus leo sed tincidunt aliquam.
+#### EXEMPLO:
+- O nosso cliente deseja camisas de cilindro para a sua **NISSAN FRONTIER**, diesel, ano 2004. O motor do veículo dele é o **4.07 TCA SPRINT 2.8 12V L4 SOHC**. O sistema verifica se a peça existe no catálogo, tem preço atribuído, e tem quantidade em estoque (via API/Base de dados), antes de responder.   
+*(Nota: diferentes modelos de veículo, de diferentes fabricantes, podem utilizar o mesmo motor, e portanto, utilizarem as mesmas peças; por exemplo, o Jeep Renegade utiliza motores da Stellantis, que podem ser encontrados também no Fiat Toro).*
 
-Donec molestie, ante quis tempus consequat, mauris ante fringilla elit, euismod hendrerit leo erat et felis. Mauris faucibus odio est, non sagittis urna maximus ut. Suspendisse blandit ligula pellentesque tincidunt malesuada. Sed at ornare ligula, et aliquam dui. Cras a lectus id turpis accumsan pellentesque ut eget metus. Pellentesque rhoncus pellentesque est et viverra. Pellentesque non risus velit. Orci varius natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus.
+   
+O sistema foi programado em Python, utilizando o modelo (LLM) **Gemini** (*gemini-3.5-flash-lite*). Foram criadas duas interfaces para o sistema: o *chatbot* pode ser consultado em modo texto, ou **Gradio** (web). O chatbot realiza todas as consultas por meio de uma API que criamos, utilizando **MCP**, garantindo assim a eficiência das buscas ao modelo de dados.
 
-### Abstract <!-- Opcional! Caso não aplicável, remover esta seção -->
+Quanto à persistência: nosso sistema utiliza uma base relacional no formato **SQLite**, normalizada, que foi escolhido por ser fácil de ser embutida diretamente no projeto (além de ótima velocidade para usuário único). Tivemos que realizar alguns acertos de dados, então sugerimos se ater, nos testes, a buscar por peças do fabricante **NISSAN**, que estão bastante corretas.   
 
-<!-- trocar o texto abaixo pelo resumo do trabalho, em inglês -->
+> A base de dados pode ser encontrada aqui:   
+**./Database/SQLite/db_proj_final.db**
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin pulvinar nisl vestibulum tortor fringilla, eget imperdiet neque condimentum. Proin vitae augue in nulla vehicula porttitor sit amet quis sapien. Nam rutrum mollis ligula, et semper justo maximus accumsan. Integer scelerisque egestas arcu, ac laoreet odio aliquet at. Sed sed bibendum dolor. Vestibulum commodo sodales erat, ut placerat nulla vulputate eu. In hac habitasse platea dictumst. Cras interdum bibendum sapien a vehicula.
+As nossas tabelas possuem a seguinte estrutura:
+![Modelo de dados](./Documentacao/MER/modelo_ER_Proj_v1.png)
 
-Proin feugiat nulla sem. Phasellus consequat tellus a ex aliquet, quis convallis turpis blandit. Quisque auctor condimentum justo vitae pulvinar. Donec in dictum purus. Vivamus vitae aliquam ligula, at suscipit ipsum. Quisque in dolor auctor tortor facilisis maximus. Donec dapibus leo sed tincidunt aliquam.
+### Inicializando o sistema
 
-Donec molestie, ante quis tempus consequat, mauris ante fringilla elit, euismod hendrerit leo erat et felis. Mauris faucibus odio est, non sagittis urna maximus ut. Suspendisse blandit ligula pellentesque tincidunt malesuada. Sed at ornare ligula, et aliquam dui. Cras a lectus id turpis accumsan pellentesque ut eget metus. Pellentesque rhoncus pellentesque est et viverra. Pellentesque non risus velit. Orci varius natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus.
+> **Pré-requisitos:** **Python 3.13** instalado e uma **chave da API do Gemini**.
+> Os comandos devem ser executados na **raiz do projeto**, a pasta onde está o `requirements.txt`. Cada passo traz duas versões: **Windows (PowerShell)** e **Linux (bash)**.
 
-### 1. Introdução
+#### 1. Criar o ambiente virtual
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin pulvinar nisl vestibulum tortor fringilla, eget imperdiet neque condimentum. Proin vitae augue in nulla vehicula porttitor sit amet quis sapien. Nam rutrum mollis ligula, et semper justo maximus accumsan. Integer scelerisque egestas arcu, ac laoreet odio aliquet at. Sed sed bibendum dolor. Vestibulum commodo sodales erat, ut placerat nulla vulputate eu. In hac habitasse platea dictumst. Cras interdum bibendum sapien a vehicula.
+Após baixar o código do projeto no git, crie o ambiente virtual uma única vez, com o nome `.venv`, porque todos os comandos do projeto usam esse caminho:
 
-Proin feugiat nulla sem. Phasellus consequat tellus a ex aliquet, quis convallis turpis blandit. Quisque auctor condimentum justo vitae pulvinar. Donec in dictum purus. Vivamus vitae aliquam ligula, at suscipit ipsum. Quisque in dolor auctor tortor facilisis maximus. Donec dapibus leo sed tincidunt aliquam.
+**Windows (PowerShell):**
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe --version    # deve mostrar Python 3.13.x
+```
 
-### 2. Modelagem
+**Linux (bash):**
+```bash
+python3.13 -m venv .venv
+.venv/bin/python --version            # deve mostrar Python 3.13.x
+```
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin pulvinar nisl vestibulum tortor fringilla, eget imperdiet neque condimentum. Proin vitae augue in nulla vehicula porttitor sit amet quis sapien. Nam rutrum mollis ligula, et semper justo maximus accumsan. Integer scelerisque egestas arcu, ac laoreet odio aliquet at. Sed sed bibendum dolor. Vestibulum commodo sodales erat, ut placerat nulla vulputate eu. In hac habitasse platea dictumst. Cras interdum bibendum sapien a vehicula.
+> 💡 Não é preciso "ativar" o ambiente: basta chamar sempre o Python do `.venv` (`.venv\Scripts\python.exe` no Windows, `.venv/bin/python` no Linux). Assim você nunca usa o Python global por engano.
+>
+> No Debian/Ubuntu, se o comando `venv` falhar, instale antes o pacote do sistema: `sudo apt install python3.13-venv`.
 
-Proin feugiat nulla sem. Phasellus consequat tellus a ex aliquet, quis convallis turpis blandit. Quisque auctor condimentum justo vitae pulvinar. Donec in dictum purus. Vivamus vitae aliquam ligula, at suscipit ipsum. Quisque in dolor auctor tortor facilisis maximus. Donec dapibus leo sed tincidunt aliquam.
+#### 2. Instalar as dependências
 
-### 3. Resultados
+**Windows (PowerShell):**
+```powershell
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin pulvinar nisl vestibulum tortor fringilla, eget imperdiet neque condimentum. Proin vitae augue in nulla vehicula porttitor sit amet quis sapien. Nam rutrum mollis ligula, et semper justo maximus accumsan. Integer scelerisque egestas arcu, ac laoreet odio aliquet at. Sed sed bibendum dolor. Vestibulum commodo sodales erat, ut placerat nulla vulputate eu. In hac habitasse platea dictumst. Cras interdum bibendum sapien a vehicula.
+**Linux (bash):**
+```bash
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
 
-Proin feugiat nulla sem. Phasellus consequat tellus a ex aliquet, quis convallis turpis blandit. Quisque auctor condimentum justo vitae pulvinar. Donec in dictum purus. Vivamus vitae aliquam ligula, at suscipit ipsum. Quisque in dolor auctor tortor facilisis maximus. Donec dapibus leo sed tincidunt aliquam.
+**Opcional:** para confirmar que está tudo certo, rode os testes automatizados. Eles rodam localmente (não utlizam rede).
 
-### 4. Conclusões
+**Windows (PowerShell):**
+```powershell
+.venv\Scripts\python.exe -m pytest
+```
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin pulvinar nisl vestibulum tortor fringilla, eget imperdiet neque condimentum. Proin vitae augue in nulla vehicula porttitor sit amet quis sapien. Nam rutrum mollis ligula, et semper justo maximus accumsan. Integer scelerisque egestas arcu, ac laoreet odio aliquet at. Sed sed bibendum dolor. Vestibulum commodo sodales erat, ut placerat nulla vulputate eu. In hac habitasse platea dictumst. Cras interdum bibendum sapien a vehicula.
+**Linux (bash):**
+```bash
+.venv/bin/python -m pytest
+```
 
-Proin feugiat nulla sem. Phasellus consequat tellus a ex aliquet, quis convallis turpis blandit. Quisque auctor condimentum justo vitae pulvinar. Donec in dictum purus. Vivamus vitae aliquam ligula, at suscipit ipsum. Quisque in dolor auctor tortor facilisis maximus. Donec dapibus leo sed tincidunt aliquam.
+#### 3. Configurar a chave do Gemini
+
+O chatbot precisa da variável `GEMINI_API_KEY`, que pode vir de dois lugares:
+
+| Opção | Windows (PowerShell) | Linux (bash) |
+|---|---|---|
+| **Arquivo `.env`** na raiz (recomendado) | Crie o arquivo `.env` com a linha `GEMINI_API_KEY=sua_chave_aqui` | Igual: crie o arquivo `.env` com a linha `GEMINI_API_KEY=sua_chave_aqui` |
+| **Variável da sessão** (vale só para o terminal aberto) | `$env:GEMINI_API_KEY = Read-Host "Chave do Gemini"` | `read -rsp "Chave do Gemini: " GEMINI_API_KEY && export GEMINI_API_KEY` |
+
+Na variável da sessão, os comandos acima pedem a chave no terminal, para que ela não fique no histórico de comandos. Se as duas existirem, a variável da sessão prevalece.   
+**OBS**: O arquivo `.env` já está no `.gitignore`: **nunca versione a chave**.
+
+Variáveis opcionais, que também podem ir no `.env`:
+- `CHATBOT_MODELO`: padrão `gemini-3.5-flash-lite`;
+- `CATALOGO_API_URL`: padrão `http://127.0.0.1:8000`;
+- `CHATBOT_SAIDA`: padrão `saidas/chat`.
+
+#### 4. Inicializando a API (catálogo de peças)  
+
+**Windows (PowerShell):**
+```powershell
+.venv\Scripts\python.exe -m catalogo_pecas servidor
+```
+
+**Linux (bash):**
+```bash
+.venv/bin/python -m catalogo_pecas servidor
+```
+
+- A documentação (via *Swagger*) fica em **http://127.0.0.1:8000/docs**.
+- **OBS: Deixe este terminal aberto.**  
+   O chatbot consulta o catálogo por meio desta API, então ela precisa estar no ar.
+
+#### 5. Inicializando o chatbot, no modo linha de comando
+
+Abra um **segundo terminal**, também na raiz do projeto:
+
+**Windows (PowerShell):**
+```powershell
+.venv\Scripts\python.exe -m chatbot_vendas
+```
+
+**Linux (bash):**
+```bash
+.venv/bin/python -m chatbot_vendas
+```
+
+O chatbot dá as boas-vindas, pede o nome e o telefone do cliente, e depois pergunta qual o pedido.   
+Exemplo: *"Preciso de uma bronzina do Frontier 2008"*.
+
+#### 6. Inicializando o chatbot via interface web (Gradio)
+
+Com a API ainda no ar, rode em outro terminal:
+
+**Windows (PowerShell):**
+```powershell
+.venv\Scripts\python.exe -m chatbot_vendas.web
+```
+
+**Linux (bash):**
+```bash
+.venv/bin/python -m chatbot_vendas.web
+```
+
+Abra **http://127.0.0.1:7860** no navegador. A interface imita o WhatsApp e cada aba é uma conversa separada.
+
+> 🔒 A página só é acessível localmente (no seu computador). Não há link público.
+
+#### Resumo rápido das configurações
+
+**Windows (PowerShell):**
+```powershell
+# uma única vez
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+# criar o .env com GEMINI_API_KEY=...
+
+# terminal 1: API
+.venv\Scripts\python.exe -m catalogo_pecas servidor
+
+# terminal 2: chatbot (escolha um)
+.venv\Scripts\python.exe -m chatbot_vendas        # terminal
+.venv\Scripts\python.exe -m chatbot_vendas.web    # web (Gradio)
+```
+
+**Linux (bash):**
+```bash
+# uma única vez
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+# criar o .env com GEMINI_API_KEY=...
+
+# terminal 1: API
+.venv/bin/python -m catalogo_pecas servidor
+
+# terminal 2: chatbot (escolha um)
+.venv/bin/python -m chatbot_vendas        # terminal
+.venv/bin/python -m chatbot_vendas.web    # web (Gradio)
+```
+
+### Exemplos de Uso do sistema - casos de sucesso
+Aqui está uma lista de pesquisas que devem retornar peças (*o produto tem preço, e a quantidade em estoque é maior que zero*):
+
+- Veículo: Nissan **Frontier** 2003-2005, diesel, motor 4.07 TCA SPRINT 2.8 12V L4 SOHC:
+  - CAMISAS DE CILINDRO MWM SPRINT C/ PARACHAMA STD
+  - GUIA DE VALVULA MWM SPRINT 4.07/6.07 +0,05
+  - SEDE DE VALVULA ADM SPRINT +0,20
+
+- Veículo: Nissan **GRAND LIVINA** 2013-2015, FLEX, motor MR18DE 1.8 16V L4 DOHC:
+   - GUIA DE VALVULA ADM TIIDA 1.8 16V STD
+   - GUIA DE VALVULA ESC TIIDA 1.8 16V +0,20
+   - VALVULA ADM NISSAN TIDA 18 16V
+
+- Veículo: Nissan **MARCH 1.0**, FLEX, motor	D4D HI-POWER 1.0 16V L4 SOHC
+   - GUIA DE VALVULA CLIO 1.0 16V FLEX +0,05
+   - GUIA DE VALVULA CLIO 1.0 16V FLEX +0,20
+   - VALVULA ADM CLIO/TWINGO D4F 10/12 L 16V
+   - VALVULA ESC CLIO/TWINGO D4F 10/12 L 16V
+
+Caso deseje uma lista completa de peças em estoque para o fabricante Nissan, abra a base SQLite em:   *./Database/SQLite/db_proj_final.db* e execute a query:
+
+```
+    -- Verificação (1): Carros + produtos que tem quant em estoque.
+    Select 
+        ap.DescricaoAplicacao , ap.Motorizacao , ap.Combustivel , ap.FaixaAno ,    
+        p.CodigoProduto, p.DescricaoProduto, p.PrecoProduto,  
+        p.QtdProduto
+    from PRODUTO p
+    inner join PRODUTO_APLICACAO pa on pa.CodigoProduto = p.CodigoProduto 
+    inner join APLICACAO ap on ap.CodigoAplicacao = pa.CodigoAplicacao 
+    WHERE ap.CodigoFabricante = 73	-- NISSAN
+    and p.PrecoProduto is not null 
+    AND QtdProduto > 0
+    Order by 1 asc, 2 asc, 4 asc, 6 asc;
+```
+
+#### Onde ficam os resultados
+Ao finalizar com sucesso um pré-pedido, os arquivos serão gravados em  `saidas/chat/` (pasta que não é versionada):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `ddmmaaaa_chat_N.txt` | Registro da conversa, com a hora e o autor de cada mensagem e as pendências da sessão |
+| `ddmmaaaa_chat_N_pedido_M.json` | Pedido confirmado, com evidências, para integração com outros sistemas |
+| `ddmmaaaa_chat_N_pedido_M.md` | O mesmo pedido em versão legível, para os vendedores |
+
+Por exemplo, caso o cliente Gustavo Santos, tel 21 99669-6969, solicite, para uma NISSAN FRONTIER, ano 2003, duas peças específicas, a saída será como esta:
+```
+## Pedido feito em 07/12/2026, às 11:42:29
+
+### Cliente
+ Nome: Gustavo Santos   
+ Telefone: 21 985093467   
+
+### Itens do Pedido
+1. Veículo: **NISSAN FRONTIER, 2003**   
+   motor: 4.07 TCA SPRINT 2.8 12V L4 SOHC, DIESEL   
+   Item: ==CAMISAS DE CILINDRO MWM SPRINT C/ PARACHAMA STD== (61.151.080)   
+   Quantidade: 1 conjunto de 2 peças   
+   Valor do conjunto: R$ 104,66   
+   Total: R$ 104,66   
+2. Veículo: **NISSAN FRONTIER, 2003**   
+   motor: 4.07 TCA SPRINT 2.8 12V L4 SOHC, DIESEL   
+   Item: ==GUIA DE VALVULA MWM SPRINT 4.07/6.07 STD== (11.785.080)   
+   Quantidade: 4 conjuntos de 24 peças   
+   Valor do conjunto: R$ 9,12   
+   Total: R$ 36,48   
+
+### Total do pedido: R$ 141,14
+```
 
 ---
 
-Matrícula: 123.456.789
+Matrículas: 
+* Gustavo Henrique Nunes dos Santos - 252.100.077
+* Rafael de Souza Nogueira - 252.100.197
 
 Pontifícia Universidade Católica do Rio de Janeiro
 
