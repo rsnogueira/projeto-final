@@ -270,7 +270,7 @@ Conforme já foi dito, para cada solicitação de peça a LLM espera um formato 
 
 >  Quero uma **Bronzina** (*peça*) para o meu **Fox** (*modelo*) **1.0** (*motorização*) **2003** (*ano*) **FLEX**  (*Combustível*).
 
-O sistema, ao perceber a ausência de dados importantes, realiza perguntas adicionais, tentando chegar ao dado que realmente precisa (que é a motorização), para só então ser capaz de realizar a busca por peças. Note que Apenas os dados **modelo**, **ano** e **peça desejada** são realmente obrigatórios. Motorização e combustível só são solcitados quando na base existe mais de uma opção de motorização possível.
+O sistema, ao perceber a ausência de dados importantes, realiza perguntas adicionais, tentando chegar ao dado que realmente precisa (que é a motorização), para só então ser capaz de realizar a busca por peças. Note que apenas os dados **modelo**, **ano** e **peça desejada** são realmente obrigatórios. Motorização e combustível só são solcitados quando na base existe mais de uma opção de motorização possível.
 
 Caso seja fornecido uma entrada notadamente ilegal (sem sentido ou ilógica), como:
 > Quero um sanduíche para o meu Poodle
